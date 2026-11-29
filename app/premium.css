@@ -5841,3 +5841,14 @@ body.lesson-transition-active .site-footer {
   pointer-events: none;
   opacity: 0.3;
 }
+
+.lesson-surface {
+  width: 100%;
+  min-height: 560px;
+}
+
+@media (max-width: 640px) {
+  .lesson-surface {
+    min-height: 480px;
+  }
+}

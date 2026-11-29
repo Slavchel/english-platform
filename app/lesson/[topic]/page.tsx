@@ -8,6 +8,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { canOpenLesson } from "@/lib/subscription/server";
 import { getLessonCourse } from "@/lib/lessons/course";
+import { applyStepperReview } from "@/lib/lessons/stepper-review";
 import UpgradeLimitModal from "@/app/components/UpgradeLimitModal";
 import LessonExperience, {
   type LessonExperienceQuestion,
@@ -204,7 +205,10 @@ async function LessonContent({ params, searchParams }: LessonPageProps) {
     },
   );
 
-  const course = getLessonCourse(lesson.topic);
+  const baseCourse = getLessonCourse(lesson.topic);
+  const course = baseCourse
+    ? applyStepperReview(lesson.topic, baseCourse)
+    : null;
   if (course && questions.length >= 3) {
     const programTopics =
       lesson.course?.modules.flatMap((module) =>

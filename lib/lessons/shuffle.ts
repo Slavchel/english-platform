@@ -34,3 +34,25 @@ export function shuffleWithSeed<T>(items: readonly T[], seed: string): T[] {
 
   return result;
 }
+
+/**
+ * Shuffle that avoids the original item order when possible. This keeps
+ * sorting/matching tasks from showing answers in their source sequence.
+ */
+export function shuffleWithSeedDifferent<T>(
+  items: readonly T[],
+  seed: string,
+): T[] {
+  if (items.length < 2) return [...items];
+
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const result = shuffleWithSeed(items, `${seed}-${attempt}`);
+    if (result.some((item, index) => item !== items[index])) {
+      return result;
+    }
+  }
+
+  const result = [...items];
+  result.push(result.shift() as T);
+  return result;
+}

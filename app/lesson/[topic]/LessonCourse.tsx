@@ -15,7 +15,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import MarkdownContent from "./MarkdownContent";
 import type { CourseStep } from "@/lib/lessons/course";
 import { markLessonCompleted } from "@/lib/learning/progress";
-import { shuffleWithSeed } from "@/lib/lessons/shuffle";
+import { shuffleWithSeed, shuffleWithSeedDifferent } from "@/lib/lessons/shuffle";
 import { categoryTheme } from "@/lib/lessons/theme";
 import type { LessonExperienceQuestion } from "./LessonExperience";
 import LessonIntro from "./LessonIntro";
@@ -62,11 +62,6 @@ function rememberTour(
   const entry = `${userKey}:${courseId}`;
   if (!values.includes(entry)) values.push(entry);
   window.localStorage.setItem(key, JSON.stringify(values));
-}
-
-function rotateOptions<T>(options: readonly T[], seed: number): T[] {  if (options.length < 2) return [...options];
-  const shift = (seed % (options.length - 1)) + 1;
-  return options.map((_, index) => options[(index + shift) % options.length]);
 }
 
 function mixHex(from: string, to: string, amount: number): string {
@@ -182,7 +177,10 @@ export default function LessonCourse({
       (item): item is Extract<CourseStep, { kind: "word-order" }> =>
         item.kind === "word-order",
     );
-    return [...(wordOrder?.initialWords ?? [])];
+    return shuffleWithSeedDifferent(
+      wordOrder?.initialWords ?? [],
+      `${topic}-word-order-initial`,
+    );
   });
   const [wordBuild, setWordBuild] = useState<string[]>([]);
   const [wordStatus, setWordStatus] = useState<
@@ -390,7 +388,7 @@ export default function LessonCourse({
   const sortingEntries = useMemo(
     () =>
       step?.kind === "sorting"
-        ? shuffleWithSeed(
+        ? shuffleWithSeedDifferent(
             step.items.map((item, index) => ({ item, index })),
             `${topic}-sorting-${stepIndex}`,
           )
@@ -417,9 +415,22 @@ export default function LessonCourse({
   const matchingRightOptions = useMemo(
     () =>
       step?.kind === "matching"
-        ? rotateOptions(step.rightOptions, stepIndex + 1)
+        ? shuffleWithSeedDifferent(
+            step.rightOptions,
+            `${topic}-matching-right-${stepIndex}`,
+          )
         : [],
-    [step, stepIndex],
+    [step, stepIndex, topic],
+  );
+  const matchingLeftOptions = useMemo(
+    () =>
+      step?.kind === "matching"
+        ? shuffleWithSeedDifferent(
+            step.pairs,
+            `${topic}-matching-left-${stepIndex}`,
+          )
+        : [],
+    [step, stepIndex, topic],
   );
 
   const canContinue = (() => {
@@ -490,8 +501,9 @@ export default function LessonCourse({
 
   const resetWordOrder = () => {
     if (!step || step.kind !== "word-order") return;
-    const shuffled = [...step.initialWords].sort(
-      () => Math.random() - 0.5,
+    const shuffled = shuffleWithSeedDifferent(
+      step.initialWords,
+      `${topic}-word-order-reset-${stepIndex}-${Date.now()}`,
     );
     setWordBank(shuffled);
     setWordBuild([]);
@@ -572,7 +584,12 @@ export default function LessonCourse({
     if (!nextStep || nextStep.kind !== "word-order") return;
     wordTimers.current.forEach((timer) => window.clearTimeout(timer));
     wordTimers.current = [];
-    setWordBank([...nextStep.initialWords]);
+    setWordBank(
+      shuffleWithSeedDifferent(
+        nextStep.initialWords,
+        `${topic}-word-order-next-${stepIndex}`,
+      ),
+    );
     setWordBuild([]);
     setWordStatus("idle");
     setWordReady(false);
@@ -617,13 +634,11 @@ export default function LessonCourse({
 
   return (
     <motion.section
-      layoutId={topic}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{
         duration: 0.34,
         ease: "easeOut",
-        layout: { type: "spring", stiffness: 260, damping: 34, mass: 0.85 },
       }}
       className="page-shell lesson-page lesson-themed"
       style={
@@ -909,7 +924,7 @@ export default function LessonCourse({
                   </p>
                   <div className="mt-7 grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
-                      {step.pairs.map((pair) => {
+                      {matchingLeftOptions.map((pair) => {
                         const matchedRight = matches[pair.left];
                         const active = selectedLeft === pair.left;
                         return (
