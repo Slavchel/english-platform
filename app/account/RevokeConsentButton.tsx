@@ -23,7 +23,8 @@ export default function RevokeConsentButton() {
       });
 
       if (response.ok) {
-        await signOut({ callbackUrl: "/login" });
+        await signOut({ redirect: false });
+        window.location.assign("/login");
       }
     } finally {
       setPending(false);
