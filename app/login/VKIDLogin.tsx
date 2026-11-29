@@ -29,6 +29,27 @@ function randomString(length: number) {
   );
 }
 
+function redirectPath(url: string | null | undefined, fallback: string): string {
+  if (!url) return fallback;
+
+  try {
+    const parsed = new URL(url, window.location.origin);
+    const localHosts = new Set(["localhost", "127.0.0.1"]);
+    const sameOrigin =
+      parsed.origin === window.location.origin ||
+      (localHosts.has(parsed.hostname) &&
+        localHosts.has(window.location.hostname));
+
+    if (sameOrigin) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // Use the validated fallback.
+  }
+
+  return fallback;
+}
+
 export default function VKIDLogin({
   callbackUrl,
   onError,
@@ -141,7 +162,9 @@ export default function VKIDLogin({
                 return;
               }
 
-              router.push(callbackUrl);
+              router.push(
+                redirectPath(result?.url, callbackUrl),
+              );
               router.refresh();
             },
           );

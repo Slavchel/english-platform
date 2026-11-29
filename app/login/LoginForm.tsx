@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useEffect, useState } from "react";
@@ -19,6 +18,27 @@ function isLocalHost(): boolean {
   );
 }
 
+function redirectPath(url: string | null | undefined, fallback: string): string {
+  if (!url) return fallback;
+
+  try {
+    const parsed = new URL(url, window.location.origin);
+    const localHosts = new Set(["localhost", "127.0.0.1"]);
+    const sameOrigin =
+      parsed.origin === window.location.origin ||
+      (localHosts.has(parsed.hostname) &&
+        localHosts.has(window.location.hostname));
+
+    if (sameOrigin) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // Use the validated fallback.
+  }
+
+  return fallback;
+}
+
 export default function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -26,28 +46,6 @@ export default function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [vkCallbackUrl, setVkCallbackUrl] = useState<string | null>(null);
-  const [policyAccepted, setPolicyAccepted] = useState(false);
-  const [dataConsent, setDataConsent] = useState(false);
-  const canUseLogin = policyAccepted && dataConsent;
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    void fetch("/api/consent/intent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        privacy: policyAccepted,
-        personalData: dataConsent,
-      }),
-      signal: controller.signal,
-    }).catch(() => {
-      // Sign-in remains available; the server commits consent only when
-      // a valid signed intent cookie is present.
-    });
-
-    return () => controller.abort();
-  }, [policyAccepted, dataConsent]);
 
   useEffect(() => {
     const requestedCallback = new URLSearchParams(
@@ -82,13 +80,6 @@ export default function LoginForm() {
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!canUseLogin) {
-      setError(
-        "Подтвердите ознакомление с Политикой и согласие на обработку персональных данных.",
-      );
-      return;
-    }
-
     const normalized = email.trim().toLowerCase();
 
     setPending(true);
@@ -118,7 +109,7 @@ export default function LoginForm() {
           return;
         }
 
-        router.push(callbackUrl);
+        router.push(redirectPath(result?.url, callbackUrl));
         router.refresh();
       } catch {
         setError(
@@ -155,13 +146,6 @@ export default function LoginForm() {
   };
 
   const handleYandexSignIn = async () => {
-    if (!canUseLogin) {
-      setError(
-        "Подтвердите ознакомление с Политикой и согласие на обработку персональных данных.",
-      );
-      return;
-    }
-
     setPending(true);
     setError(null);
 
@@ -212,34 +196,6 @@ export default function LoginForm() {
         placeholder="name@example.com"
         className="auth-input ym-disable-keys"
       />
-      <div className="auth-consents">
-        <label className="auth-consent">
-          <input
-            type="checkbox"
-            checked={policyAccepted}
-            onChange={(event) => setPolicyAccepted(event.target.checked)}
-            disabled={pending}
-          />
-          <span className="auth-consent__check" aria-hidden="true" />
-          <span>
-            Я ознакомлен(а) с{" "}
-            <Link href="/privacy">Политикой конфиденциальности</Link>
-          </span>
-        </label>
-        <label className="auth-consent">
-          <input
-            type="checkbox"
-            checked={dataConsent}
-            onChange={(event) => setDataConsent(event.target.checked)}
-            disabled={pending}
-          />
-          <span className="auth-consent__check" aria-hidden="true" />
-          <span>
-            Я даю отдельное согласие на{" "}
-            <Link href="/personal-data">обработку персональных данных</Link>
-          </span>
-        </label>
-      </div>
       {error ? (
         <p className="auth-message auth-message--error" role="alert">
           {error}
@@ -248,7 +204,7 @@ export default function LoginForm() {
       <button
         type="submit"
         className="button button--primary auth-email-submit"
-        disabled={pending || !canUseLogin}
+        disabled={pending}
       >
         {pending ? "Отправляем ссылку…" : "Отправить ссылку для входа"}
       </button>
@@ -260,7 +216,7 @@ export default function LoginForm() {
           type="button"
           className="yandex-login-button"
           onClick={() => void handleYandexSignIn()}
-          disabled={pending || !canUseLogin}
+          disabled={pending}
           aria-label="Войти с Яндекс ID"
         >
           <Image
@@ -274,11 +230,7 @@ export default function LoginForm() {
           <span>Войти с Яндекс ID</span>
         </button>
         {vkCallbackUrl ? (
-          <VKIDLogin
-            callbackUrl={vkCallbackUrl}
-            onError={setError}
-            disabled={!canUseLogin}
-          />
+          <VKIDLogin callbackUrl={vkCallbackUrl} onError={setError} />
         ) : null}
       </div>
     </form>

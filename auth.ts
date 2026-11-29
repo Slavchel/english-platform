@@ -6,6 +6,8 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 
 import { exchangeVkIdCode } from "@/lib/auth/vk-id";
 import { commitPendingConsents } from "@/lib/consent/commit";
+import { getMissingConsents } from "@/lib/consent/service";
+import { createConsentTicket, verifyConsentTicket } from "@/lib/consent/ticket";
 import { getEmailFrom, getSmtpConfig } from "@/lib/email/smtp";
 import { prisma } from "@/lib/prisma";
 
@@ -111,6 +113,35 @@ const vkIdProvider = Credentials({
   },
 });
 
+const consentProvider = Credentials({
+  id: "consent",
+  name: "Consent completion",
+  credentials: {
+    ticket: { type: "text" },
+  },
+  async authorize(credentials) {
+    const ticket = verifyConsentTicket(String(credentials?.ticket ?? ""));
+    if (!ticket) return null;
+
+    const user = await prisma.user.findUnique({
+      where: { id: ticket.userId },
+      select: { id: true, email: true, name: true, image: true },
+    });
+
+    if (!user?.email) return null;
+
+    const missing = await getMissingConsents(user.id);
+    if (missing.length > 0) return null;
+
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      image: user.image,
+    };
+  },
+});
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   secret: process.env.AUTH_SECRET,
@@ -122,6 +153,37 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: "/login",
   },
   callbacks: {
+    async signIn({ user, account, email }) {
+      if (email?.verificationRequest) {
+        return true;
+      }
+
+      // The consent provider only completes a login after the consent API
+      // has stored every missing consent and the signature is valid.
+      if (account?.provider === "consent") {
+        return true;
+      }
+
+      if (!user?.id || !user.email) {
+        return false;
+      }
+
+      try {
+        const missing = await getMissingConsents(user.id);
+        if (missing.length === 0) {
+          return true;
+        }
+
+        const ticket = createConsentTicket(user.id);
+        return `/login?consent=${encodeURIComponent(ticket)}`;
+      } catch (error) {
+        console.error(
+          "[auth] Failed to check consent state",
+          error instanceof Error ? error.message : "unknown error",
+        );
+        return false;
+      }
+    },
     async jwt({ token, user }) {
       token.isAdmin = (user?.email ?? token.email) === ADMIN_EMAIL;
       return token;
@@ -162,6 +224,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         ]
       : []),
     vkIdProvider,
+    consentProvider,
     credentialsProvider,
   ],
 });
