@@ -946,3 +946,68 @@ body:has(.home-page:not([style*="display: none"])) .site-footer {
     text-size-adjust: 100%;
   }
 }
+
+@media (max-width: 760px) {
+  .site-nav {
+    justify-content: flex-start;
+    gap: 16px;
+    font-size: 0.7rem;
+  }
+
+  .site-header__inner {
+    padding-block: 8px 6px;
+  }
+
+  .home-hero {
+    padding: 8px 0 10px;
+    background:
+      radial-gradient(ellipse 72% 44% at 100% 0%, rgba(194, 166, 109, 0.12), transparent 70%),
+      radial-gradient(ellipse 64% 42% at 0% 26%, rgba(121, 158, 172, 0.07), transparent 72%),
+      linear-gradient(180deg, rgba(24, 30, 35, 0.42), transparent 88%);
+  }
+
+  .home-hero__media {
+    display: none !important;
+  }
+
+  .home-hero__content {
+    padding-top: 2px;
+  }
+
+  .home-hero__intro .display-title {
+    max-width: 12.5ch;
+    margin-bottom: 11px;
+    font-size: clamp(2.05rem, 9.2vw, 2.8rem) !important;
+    line-height: 1.01 !important;
+    text-wrap: balance;
+  }
+
+  .home-page .home-hero__intro .lead {
+    max-width: 47ch;
+    color: #d4d2ca;
+    font-size: 0.81rem;
+    line-height: 1.55;
+  }
+
+  .home-page .home-hero__intro .lead:last-child {
+    margin-top: 0;
+    margin-bottom: 0;
+    color: #b8c1c4;
+  }
+
+  .home-hero__actions {
+    gap: 7px;
+    margin-top: 15px;
+  }
+
+  .home-hero__actions .button {
+    min-height: 40px;
+    padding: 0 9px;
+    font-size: 0.68rem;
+    border-radius: 999px;
+  }
+
+  .home-page .stats {
+    margin-top: 36px;
+  }
+}
