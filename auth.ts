@@ -142,6 +142,39 @@ const consentProvider = Credentials({
   },
 });
 
+async function resolveConsentUser(user: {
+  id?: string;
+  email?: string | null;
+  name?: string | null;
+  image?: string | null;
+}) {
+  if (user.id) {
+    const existingById = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { id: true, email: true },
+    });
+    if (existingById?.email) return existingById;
+  }
+
+  if (!user.email) return null;
+
+  const email = user.email.trim().toLowerCase();
+  return prisma.user.upsert({
+    where: { email },
+    update: {
+      name: user.name ?? undefined,
+      image: user.image ?? undefined,
+    },
+    create: {
+      email,
+      name: user.name ?? null,
+      image: user.image ?? null,
+      emailVerified: new Date(),
+    },
+    select: { id: true, email: true },
+  });
+}
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   secret: process.env.AUTH_SECRET,
@@ -164,17 +197,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return true;
       }
 
-      if (!user?.id || !user.email) {
+      if (!user?.email) {
         return false;
       }
 
       try {
-        const missing = await getMissingConsents(user.id);
+        const consentUser = await resolveConsentUser(user);
+        if (!consentUser) return false;
+
+        const missing = await getMissingConsents(consentUser.id);
         if (missing.length === 0) {
           return true;
         }
 
-        const ticket = createConsentTicket(user.id);
+        const ticket = createConsentTicket(consentUser.id);
         return `/login?consent=${encodeURIComponent(ticket)}`;
       } catch (error) {
         console.error(
