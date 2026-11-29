@@ -142,37 +142,90 @@ const consentProvider = Credentials({
   },
 });
 
-async function resolveConsentUser(user: {
-  id?: string;
-  email?: string | null;
-  name?: string | null;
-  image?: string | null;
-}) {
+async function resolveConsentUser(
+  user: {
+    id?: string;
+    email?: string | null;
+    name?: string | null;
+    image?: string | null;
+  },
+  account?: {
+    type: string;
+    provider: string;
+    providerAccountId: string;
+    refresh_token?: string | null;
+    access_token?: string | null;
+    expires_at?: number | null;
+    token_type?: string | null;
+    scope?: string | null;
+    id_token?: string | null;
+    session_state?: string | null;
+  } | null,
+) {
+  let dbUser: { id: string; email: string } | null = null;
+
   if (user.id) {
-    const existingById = await prisma.user.findUnique({
+    dbUser = await prisma.user.findUnique({
       where: { id: user.id },
       select: { id: true, email: true },
     });
-    if (existingById?.email) return existingById;
   }
 
-  if (!user.email) return null;
+  if (!dbUser && user.email) {
+    const email = user.email.trim().toLowerCase();
+    dbUser = await prisma.user.upsert({
+      where: { email },
+      update: {
+        name: user.name ?? undefined,
+        image: user.image ?? undefined,
+      },
+      create: {
+        email,
+        name: user.name ?? null,
+        image: user.image ?? null,
+        emailVerified: new Date(),
+      },
+      select: { id: true, email: true },
+    });
+  }
 
-  const email = user.email.trim().toLowerCase();
-  return prisma.user.upsert({
-    where: { email },
-    update: {
-      name: user.name ?? undefined,
-      image: user.image ?? undefined,
-    },
-    create: {
-      email,
-      name: user.name ?? null,
-      image: user.image ?? null,
-      emailVerified: new Date(),
-    },
-    select: { id: true, email: true },
-  });
+  if (!dbUser) return null;
+
+  if (account?.type === "oauth") {
+    const existingAccount = await prisma.account.findUnique({
+      where: {
+        provider_providerAccountId: {
+          provider: account.provider,
+          providerAccountId: account.providerAccountId,
+        },
+      },
+      select: { userId: true },
+    });
+
+    if (existingAccount && existingAccount.userId !== dbUser.id) {
+      return null;
+    }
+
+    if (!existingAccount) {
+      await prisma.account.create({
+        data: {
+          userId: dbUser.id,
+          type: account.type,
+          provider: account.provider,
+          providerAccountId: account.providerAccountId,
+          refresh_token: account.refresh_token,
+          access_token: account.access_token,
+          expires_at: account.expires_at,
+          token_type: account.token_type,
+          scope: account.scope,
+          id_token: account.id_token,
+          session_state: account.session_state,
+        },
+      });
+    }
+  }
+
+  return dbUser;
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -202,7 +255,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
 
       try {
-        const consentUser = await resolveConsentUser(user);
+        const consentUser = await resolveConsentUser(user, account);
         if (!consentUser) return false;
 
         const missing = await getMissingConsents(consentUser.id);
