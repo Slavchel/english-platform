@@ -48,8 +48,6 @@ export default function Home() {
       <div className="container">
         <div className="home-hero">
           <div className="home-hero__content">
-            <p className="eyebrow home-hero__eyebrow">CEFR-диагностика</p>
-
             <div className="home-hero__intro">
               <h1 className="display-title">
                 Узнайте свой уровень английского за{" "}

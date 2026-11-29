@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+
+import AuthGateModal from "@/app/components/AuthGateModal";
 
 export default function LearningAuthGate({
   isAuthenticated,
@@ -45,43 +46,14 @@ export default function LearningAuthGate({
     return () => document.removeEventListener("click", onClick, true);
   }, [isAuthenticated]);
 
-  if (!open) return null;
-
   return (
-    <div
-      className="auth-modal"
-      role="presentation"
-      onClick={() => setOpen(false)}
-    >
-      <div
-        className="auth-modal__dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="learning-auth-title"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <p className="auth-modal__kicker">Доступ к обучению</p>
-        <h2 id="learning-auth-title">Войдите или зарегистрируйтесь</h2>
-        <p>
-          Чтобы открыть урок или программу, нужен аккаунт. После входа вы
-          вернётесь на страницу обучения.
-        </p>
-        <div className="auth-modal__actions">
-          <Link
-            href={`/login?callbackUrl=${encodeURIComponent("/learning")}`}
-            className="button button--primary"
-          >
-            Войти или зарегистрироваться
-          </Link>
-          <button
-            type="button"
-            className="button button--ghost"
-            onClick={() => setOpen(false)}
-          >
-            Позже
-          </button>
-        </div>
-      </div>
-    </div>
+    <AuthGateModal
+      open={open}
+      onClose={() => setOpen(false)}
+      titleId="learning-auth-title"
+      kicker="Доступ к обучению"
+      description="Чтобы открыть урок или программу, нужен аккаунт. После входа вы вернётесь на страницу обучения."
+      loginHref={`/login?callbackUrl=${encodeURIComponent("/learning")}`}
+    />
   );
 }

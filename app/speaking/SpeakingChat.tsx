@@ -23,6 +23,7 @@ import {
 } from "@/lib/speaking/validation";
 import UpgradeLimitModal from "@/app/components/UpgradeLimitModal";
 import AIDataNotice from "@/app/components/AIDataNotice";
+import AuthGateModal from "@/app/components/AuthGateModal";
 import type { SubscriptionTier } from "@/lib/subscription/plans";
 
 interface Message {
@@ -521,42 +522,14 @@ export default function SpeakingChat({
         <span>Пять вопросов · анализ после завершения</span>
       </footer>
 
-      {authPrompt ? (
-        <div
-          className="auth-modal"
-          role="presentation"
-          onClick={() => setAuthPrompt(false)}
-        >
-          <div
-            className="auth-modal__dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="speaking-auth-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <p className="auth-modal__kicker">AI-практика</p>
-            <h2 id="speaking-auth-title">
-              Войдите или зарегистрируйтесь
-            </h2>
-            <p>
-              Чтобы отправить ответы Emma и получить AI-анализ Speaking,
-              нужен аккаунт.
-            </p>
-            <div className="auth-modal__actions">
-              <Link href="/login" className="button button--primary">
-                Войти
-              </Link>
-              <button
-                type="button"
-                className="button button--ghost"
-                onClick={() => setAuthPrompt(false)}
-              >
-                Позже
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <AuthGateModal
+        open={authPrompt}
+        onClose={() => setAuthPrompt(false)}
+        titleId="speaking-auth-title"
+        kicker="Доступ к AI-практике"
+        description="Чтобы отправить ответы Emma и получить AI-анализ Speaking, нужен аккаунт."
+        loginHref="/login"
+      />
     </section>
   );
 }

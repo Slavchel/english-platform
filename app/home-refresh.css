@@ -729,3 +729,17 @@ body:has(.home-page:not([style*="display: none"])) .site-footer {
     animation: none;
   }
 }
+
+@media (max-width: 760px) {
+  .home-page {
+    padding-top: 0;
+  }
+
+  .home-page .home-hero__content {
+    padding-block: 0;
+  }
+
+  .home-page .home-hero__intro .display-title {
+    margin-top: 0;
+  }
+}

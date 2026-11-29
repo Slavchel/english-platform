@@ -5262,3 +5262,53 @@ select {
     margin-top: 38px;
   }
 }
+
+.auth-modal__dialog--gate {
+  position: relative;
+  width: min(100%, 480px);
+}
+
+.auth-modal__dialog--gate h2 {
+  padding-right: 30px;
+}
+
+.auth-modal__close {
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(237, 232, 220, 0.12);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--subtle);
+  font-family: var(--font-ui);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.auth-modal__close:hover {
+  border-color: rgba(237, 232, 220, 0.28);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--foreground);
+}
+
+@media (max-width: 640px) {
+  .auth-modal {
+    padding: 14px;
+    align-items: end;
+  }
+
+  .auth-modal__dialog--gate {
+    width: 100%;
+    padding: 24px 20px;
+  }
+}
