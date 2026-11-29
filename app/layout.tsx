@@ -35,6 +35,13 @@ export const metadata: Metadata = {
   title: "NeoLeng — диагностика английского",
   description:
     "Адаптивная CEFR-диагностика английского: Grammar, Vocabulary и Reading.",
+  icons: {
+    icon: [
+      { url: "/favicon.png", sizes: "256x256", type: "image/png" },
+      { url: "/icon.png", sizes: "256x256", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-icon.png", sizes: "256x256", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {

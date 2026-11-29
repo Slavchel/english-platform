@@ -1,17 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { signOut } from "next-auth/react";
 import { useState } from "react";
 
 export default function RevokeConsentButton() {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
 
   const revoke = async () => {
     if (pending) return;
     if (
       !window.confirm(
-        "Отозвать согласие на обработку персональных данных? Это будет зафиксировано, история согласий сохранится.",
+        "Отозвать согласие на обработку персональных данных? Сессия будет завершена, а для нового входа потребуется снова подтвердить согласия.",
       )
     ) {
       return;
@@ -24,7 +23,7 @@ export default function RevokeConsentButton() {
       });
 
       if (response.ok) {
-        router.refresh();
+        await signOut({ callbackUrl: "/login" });
       }
     } finally {
       setPending(false);
