@@ -32,9 +32,9 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "NeoLeng — диагностика английского",
+  title: "Тест по английскому языку онлайн — определите свой уровень | NeoLeng",
   description:
-    "Адаптивная CEFR-диагностика английского: Grammar, Vocabulary и Reading.",
+    "Пройдите бесплатный онлайн-тест по английскому языку за 5–10 минут. Определите свой уровень от Pre-A1 до C2, получите разбор ошибок и рекомендации по обучению.",
   icons: {
     icon: [
       { url: "/favicon.png", sizes: "256x256", type: "image/png" },
