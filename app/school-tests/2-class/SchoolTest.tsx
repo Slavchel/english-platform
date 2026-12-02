@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { shuffleWithSeedDifferent } from "@/lib/lessons/shuffle";
 
@@ -362,6 +362,19 @@ function normalize(value: string) {
     .trim();
 }
 
+function imageUrlsFor(question: Question): string[] {
+  if (question.mechanic === "choice" && question.image) {
+    return [question.image];
+  }
+  if (question.mechanic === "match") {
+    return question.images.map((image) => image.src);
+  }
+  if (question.mechanic === "truefalse") {
+    return [question.image];
+  }
+  return [];
+}
+
 function shuffleWords(words: readonly string[], seed: string) {
   return shuffleWithSeedDifferent(
     words.map((word, index) => ({ word, index })),
@@ -380,7 +393,7 @@ function QuestionImage({
 }) {
   return (
     <div className={`school-test-image ${className}`}>
-      <Image src={src} alt={alt} fill sizes="(max-width: 700px) 90vw, 420px" />
+      <Image src={src} alt={alt} fill sizes="(max-width: 700px) 90vw, 420px" unoptimized />
     </div>
   );
 }
@@ -860,6 +873,25 @@ export default function SchoolTest() {
   const question = QUESTIONS[index];
   const score = Object.values(answers).filter(Boolean).length;
   const progressPercent = ((index + 1) / QUESTIONS.length) * 100;
+
+  useEffect(() => {
+    if (!started) return;
+
+    const urls = Array.from(
+      new Set(QUESTIONS.slice(index, index + 5).flatMap(imageUrlsFor)),
+    );
+    if (!urls.length) return;
+
+    const timer = window.setTimeout(() => {
+      urls.forEach((src) => {
+        const image = new window.Image();
+        image.decoding = "async";
+        image.src = src;
+      });
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [index, started]);
 
   const complete = (correct: boolean, response: ResponseSnapshot) => {
     setAnswers((current) =>

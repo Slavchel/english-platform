@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { LESSON_CATALOG } from "@/lib/lessons/catalog";
 import { shuffleWithSeedDifferent } from "@/lib/lessons/shuffle";
@@ -590,6 +590,22 @@ function formatMatchLabel(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+function imageUrlsFor(question: Question): string[] {
+  if (question.mechanic === "reading") {
+    return question.image ? [question.image] : [];
+  }
+  if (question.mechanic === "image-choice") {
+    return question.options.map((option) => option.src);
+  }
+  if (question.mechanic === "match") {
+    return question.images.map((image) => image.src);
+  }
+  if (question.mechanic === "sequence") {
+    return [question.image];
+  }
+  return [];
+}
+
 function Media({
   src,
   alt,
@@ -601,7 +617,13 @@ function Media({
 }) {
   return (
     <div className={`g3-media ${className}`}>
-      <Image src={src} alt={alt} fill sizes="(max-width: 760px) 92vw, 48vw" />
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        unoptimized
+        sizes="(max-width: 760px) 92vw, 48vw"
+      />
     </div>
   );
 }
@@ -618,6 +640,25 @@ export default function SchoolTest3() {
   const question = QUESTIONS[index];
   const score = Object.values(answers).filter(Boolean).length;
   const percent = ((index + 1) / QUESTIONS.length) * 100;
+
+  useEffect(() => {
+    if (!started) return;
+
+    const urls = Array.from(
+      new Set(QUESTIONS.slice(index, index + 5).flatMap(imageUrlsFor)),
+    );
+    if (!urls.length) return;
+
+    const timer = window.setTimeout(() => {
+      urls.forEach((src) => {
+        const image = new window.Image();
+        image.decoding = "async";
+        image.src = src;
+      });
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [index, started]);
 
   const complete = (correct: boolean, response: ResponseSnapshot) => {
     setAnswers((current) =>
@@ -1138,6 +1179,7 @@ function QuestionView({
                 src={question.image}
                 alt={question.imageAlt}
                 fill
+                unoptimized
                 sizes="(max-width: 760px) 92vw, 58vw"
               />
               {question.spots.map((spot) => (
@@ -1404,7 +1446,7 @@ function ResultScreen({
               <div className="g3-result__lesson-grid">
                 {recommendedLessons.map((lesson) => (
                   <Link
-                    href={`/lesson/${lesson.topic}`}
+                    href={`/lesson/${lesson.topic}?context=library`}
                     className="g3-lesson-card"
                     key={lesson.topic}
                   >
