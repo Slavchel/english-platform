@@ -1,0 +1,1122 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+import { shuffleWithSeedDifferent } from "@/lib/lessons/shuffle";
+
+type Block = 1 | 2 | 3;
+type Mechanic = "choice" | "build" | "error" | "match" | "truefalse" | "odd";
+
+type MatchImage = {
+  id: string;
+  src: string;
+  alt: string;
+  answer: string;
+};
+
+type Question =
+  | {
+      id: number;
+      mechanic: "choice";
+      block: Block;
+      question: string;
+      options: string[];
+      correct: string;
+      image?: string;
+      hint?: string;
+    }
+  | {
+      id: number;
+      mechanic: "build";
+      block: Block;
+      words: string[];
+      correct: string;
+      hint?: string;
+    }
+  | {
+      id: number;
+      mechanic: "error";
+      block: Block;
+      sentence: string;
+      wrongWord: string;
+      correctSentence: string;
+      hint?: string;
+    }
+  | {
+      id: number;
+      mechanic: "match";
+      block: Block;
+      images: MatchImage[];
+      words: string[];
+      hint?: string;
+    }
+  | {
+      id: number;
+      mechanic: "truefalse";
+      block: Block;
+      statement: string;
+      correct: boolean;
+      image: string;
+      hint?: string;
+    }
+  | {
+      id: number;
+      mechanic: "odd";
+      block: Block;
+      words: string[];
+      correct: string;
+      hint?: string;
+    };
+
+const BLOCKS: Record<Block, string> = {
+  1: "Алфавит и базовые слова",
+  2: "Животные и can / can't",
+  3: "Игрушки и have got",
+};
+
+type Category =
+  | "alphabet"
+  | "animals"
+  | "can"
+  | "word-order"
+  | "plural"
+  | "have-got"
+  | "toys"
+  | "prepositions";
+
+type ResponseSnapshot = {
+  selected: string | number | null;
+  buildPicked: Array<{ word: string; index: number }>;
+  matches: Record<string, string>;
+  checked: boolean;
+  correct: boolean;
+};
+
+const QUESTION_META: Record<
+  number,
+  { category: Category; explanation: string }
+> = {
+  1: {
+    category: "animals",
+    explanation:
+      "It is a cat — «Это кошка». После It is a называем животное или предмет.",
+  },
+  2: {
+    category: "can",
+    explanation:
+      "A frog can jump — лягушка умеет прыгать. После can ставим глагол без to и без -s.",
+  },
+  3: {
+    category: "have-got",
+    explanation:
+      "С She используем has: She has got a robot. Have got — для I, you, we, they; has got — для he, she, it.",
+  },
+  4: {
+    category: "alphabet",
+    explanation: "В английском алфавите после B идёт C.",
+  },
+  5: {
+    category: "have-got",
+    explanation:
+      "Порядок слов: I + have got + a + teddy bear. Have got не меняется после I.",
+  },
+  6: {
+    category: "can",
+    explanation:
+      "После can глагол остаётся в начальной форме: A horse can run.",
+  },
+  7: {
+    category: "word-order",
+    explanation:
+      "Порядок: It + is + a + red + ball. Цвет ставим перед предметом.",
+  },
+  8: {
+    category: "can",
+    explanation:
+      "После can нельзя добавлять -s: правильно A bird can fly.",
+  },
+  9: {
+    category: "have-got",
+    explanation:
+      "С He используем has got: He has got a car. После has нужна форма got, а не get.",
+  },
+  10: {
+    category: "plural",
+    explanation:
+      "После two предметов больше одного: two cats. К cat добавляем -s.",
+  },
+  11: {
+    category: "animals",
+    explanation:
+      "cat — кошка, dog — собака, fish — рыба. Названия животных по-английски.",
+  },
+  12: {
+    category: "toys",
+    explanation:
+      "teddy bear — мишка, ball — мяч, doll — кукла. Названия игрушек по-английски.",
+  },
+  13: {
+    category: "can",
+    explanation:
+      "The fish can swim — рыба умеет плавать. После can используем swim.",
+  },
+  14: {
+    category: "prepositions",
+    explanation:
+      "На картинке мишка на полке: on the shelf. On the table означало бы «на столе».",
+  },
+  15: {
+    category: "animals",
+    explanation:
+      "Table — это предмет, а duck, fox и horse — животные. Поэтому table лишнее.",
+  },
+};
+
+const CATEGORY_ADVICE: Record<Category, string> = {
+  alphabet:
+    "Повтори алфавит: называй буквы по порядку и находи соседние буквы.",
+  animals:
+    "Повтори названия животных: cat, dog, fish, frog, duck, fox, horse. Называй их по-английски.",
+  can:
+    "Потренируй can / can't: после can глагол стоит без to и без -s. Например, A bird can fly.",
+  "word-order":
+    "Повтори порядок слов: кто + что делает + что/какой. В простом предложении цвет стоит перед предметом.",
+  plural:
+    "Повтори множественное число: если предметов несколько, чаще всего добавляем -s: cat → cats.",
+  "have-got":
+    "Повтори have got / has got: I have got, but He/She has got. Спроси себя, кто выполняет действие.",
+  toys:
+    "Повтори названия игрушек: teddy bear, ball, doll, robot, car, kite.",
+  prepositions:
+    "Повтори предлоги места: in — внутри, on — на поверхности, under — под предметом.",
+};
+
+const QUESTIONS: Question[] = [
+  {
+    id: 1,
+    mechanic: "choice",
+    block: 1,
+    question: "Выбери правильное слово: It is a ___.",
+    options: ["cat", "dog", "table"],
+    correct: "cat",
+    image: "/school-tests/2-class/cat.png",
+  },
+  {
+    id: 2,
+    mechanic: "choice",
+    block: 2,
+    question: "A frog can ___.",
+    options: ["fly", "jump", "read"],
+    correct: "jump",
+    image: "/school-tests/2-class/frog.png",
+  },
+  {
+    id: 3,
+    mechanic: "choice",
+    block: 3,
+    question: "She ___ got a robot.",
+    options: ["have", "has", "is"],
+    correct: "has",
+    hint: "Сравни варианты и выбери тот, который подходит к слову She.",
+  },
+  {
+    id: 4,
+    mechanic: "choice",
+    block: 1,
+    question: "Какая буква идёт после B?",
+    options: ["A", "C", "D"],
+    correct: "C",
+  },
+  {
+    id: 5,
+    mechanic: "build",
+    block: 3,
+    words: ["I", "have", "got", "a", "teddy bear"],
+    correct: "I have got a teddy bear.",
+  },
+  {
+    id: 6,
+    mechanic: "build",
+    block: 2,
+    words: ["A", "horse", "can", "run"],
+    correct: "A horse can run.",
+  },
+  {
+    id: 7,
+    mechanic: "build",
+    block: 1,
+    words: ["It", "is", "a", "red", "ball"],
+    correct: "It is a red ball.",
+    hint: "Найди слова, которые называют цвет и предмет. Подумай, в каком порядке они стоят в английском предложении.",
+  },
+  {
+    id: 8,
+    mechanic: "error",
+    block: 2,
+    sentence: "A bird cans fly.",
+    wrongWord: "cans",
+    correctSentence: "A bird can fly.",
+    hint: "Вспомни, какое слово используется, когда говорим, что кто-то умеет что-то делать.",
+  },
+  {
+    id: 9,
+    mechanic: "error",
+    block: 3,
+    sentence: "He has get a car.",
+    wrongWord: "get",
+    correctSentence: "He has got a car.",
+    hint: "С He используем has got. Сравни форму got с примерами have got из темы про игрушки.",
+  },
+  {
+    id: 10,
+    mechanic: "error",
+    block: 1,
+    sentence: "I have two cat.",
+    wrongWord: "cat",
+    correctSentence: "I have two cats.",
+  },
+  {
+    id: 11,
+    mechanic: "match",
+    block: 1,
+    images: [
+      {
+        id: "cat",
+        src: "/school-tests/2-class/cat.png",
+        alt: "Кошка",
+        answer: "cat",
+      },
+      {
+        id: "dog",
+        src: "/school-tests/2-class/animals_match_dog.png",
+        alt: "Собака",
+        answer: "dog",
+      },
+      {
+        id: "fish",
+        src: "/school-tests/2-class/animals_match_fish.png",
+        alt: "Рыба",
+        answer: "fish",
+      },
+    ],
+    words: ["cat", "dog", "fish"],
+  },
+  {
+    id: 12,
+    mechanic: "match",
+    block: 3,
+    images: [
+      {
+        id: "bear",
+        src: "/school-tests/2-class/toys_match_bear.png",
+        alt: "Мишка",
+        answer: "teddy bear",
+      },
+      {
+        id: "ball",
+        src: "/school-tests/2-class/toys_match_ball.png",
+        alt: "Мяч",
+        answer: "ball",
+      },
+      {
+        id: "doll",
+        src: "/school-tests/2-class/toys_match_doll.png",
+        alt: "Кукла",
+        answer: "doll",
+      },
+    ],
+    words: ["teddy bear", "ball", "doll"],
+  },
+  {
+    id: 13,
+    mechanic: "truefalse",
+    block: 2,
+    statement: "The fish can swim.",
+    correct: true,
+    image: "/school-tests/2-class/fish_swim.png",
+  },
+  {
+    id: 14,
+    mechanic: "truefalse",
+    block: 3,
+    statement: "The teddy bear is on the table.",
+    correct: false,
+    image: "/school-tests/2-class/bear_on_shelf.png",
+  },
+  {
+    id: 15,
+    mechanic: "odd",
+    block: 2,
+    words: ["duck", "fox", "table", "horse"],
+    correct: "table",
+  },
+];
+
+function normalize(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[.!?]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function shuffleWords(words: readonly string[], seed: string) {
+  return shuffleWithSeedDifferent(
+    words.map((word, index) => ({ word, index })),
+    seed,
+  );
+}
+
+function QuestionImage({
+  src,
+  alt,
+  className = "",
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+}) {
+  return (
+    <div className={`school-test-image ${className}`}>
+      <Image src={src} alt={alt} fill sizes="(max-width: 700px) 90vw, 420px" />
+    </div>
+  );
+}
+
+function QuestionView({
+  question,
+  onComplete,
+  onNext,
+  onBack,
+  initialResponse,
+  isLast,
+}: {
+  question: Question;
+  onComplete: (correct: boolean, response: ResponseSnapshot) => void;
+  onNext: () => void;
+  onBack?: () => void;
+  initialResponse?: ResponseSnapshot;
+  isLast: boolean;
+}) {
+  const [selected, setSelected] = useState<string | number | null>(
+    initialResponse?.selected ?? null,
+  );
+  const [showHint, setShowHint] = useState(false);
+  const [checked, setChecked] = useState(initialResponse?.checked ?? false);
+  const [correct, setCorrect] = useState(initialResponse?.correct ?? false);
+  const [buildPicked, setBuildPicked] = useState<
+    Array<{ word: string; index: number }>
+  >(initialResponse?.buildPicked ?? []);
+  const [matchImage, setMatchImage] = useState<string | null>(null);
+  const [matches, setMatches] = useState<Record<string, string>>(
+    initialResponse?.matches ?? {},
+  );
+
+  const availableWords = useMemo(
+    () =>
+      question.mechanic === "build"
+        ? shuffleWords(question.words, `school-build-${question.id}`)
+        : [],
+    [question],
+  );
+
+  const matchWords = useMemo(
+    () =>
+      question.mechanic === "match"
+        ? shuffleWithSeedDifferent(
+            question.words,
+            `school-match-${question.id}`,
+          )
+        : [],
+    [question],
+  );
+
+  const lockAnswer = (
+    value: boolean,
+    extra: Partial<ResponseSnapshot> = {},
+  ) => {
+    const response: ResponseSnapshot = {
+      selected,
+      buildPicked,
+      matches,
+      checked: true,
+      correct: value,
+      ...extra,
+    };
+    setChecked(true);
+    setCorrect(value);
+    onComplete(value, response);
+  };
+
+  const checkChoice = () => {
+    if (question.mechanic !== "choice" || selected === null) return;
+    lockAnswer(selected === question.correct);
+  };
+
+  const checkBuild = () => {
+    if (question.mechanic !== "build") return;
+    const sentence = buildPicked.map((item) => item.word).join(" ");
+    lockAnswer(normalize(sentence) === normalize(question.correct));
+  };
+
+  const checkError = () => {
+    if (question.mechanic !== "error" || typeof selected !== "number") return;
+    const word = question.sentence.split(/\s+/)[selected];
+    lockAnswer(normalize(word) === normalize(question.wrongWord));
+  };
+
+  const checkTrueFalse = (value: boolean) => {
+    if (question.mechanic !== "truefalse") return;
+    setSelected(value ? "true" : "false");
+    lockAnswer(value === question.correct, {
+      selected: value ? "true" : "false",
+    });
+  };
+
+  const checkOdd = () => {
+    if (question.mechanic !== "odd" || typeof selected !== "number") return;
+    lockAnswer(question.words[selected] === question.correct);
+  };
+
+  const checkMatch = () => {
+    if (question.mechanic !== "match") return;
+    const allCorrect = question.images.every(
+      (image) => matches[image.id] === image.answer,
+    );
+    lockAnswer(allCorrect, { matches });
+  };
+
+  const chooseMatchImage = (id: string) => {
+    if (checked) return;
+    setMatchImage(id);
+  };
+
+  const chooseMatchWord = (word: string) => {
+    if (checked || !matchImage || question.mechanic !== "match") return;
+    const image = question.images.find((item) => item.id === matchImage);
+    if (!image) return;
+
+    const nextMatches = { ...matches, [image.id]: word };
+    setMatches(nextMatches);
+    setMatchImage(null);
+  };
+
+  const hintButton =
+    question.hint && !checked ? (
+      <button
+        type="button"
+        className="school-hint-button"
+        onClick={() => setShowHint((value) => !value)}
+      >
+        {showHint ? "Скрыть подсказку" : "Подсказка"}
+      </button>
+    ) : null;
+
+  return (
+    <div className="school-question" key={question.id}>
+      <div className="school-question__top">
+        <div className="school-question__top-left">
+          {onBack ? (
+            <button
+              type="button"
+              className="school-back-button"
+              onClick={onBack}
+            >
+              ← Назад
+            </button>
+          ) : null}
+          <span className="school-question__badge">
+            Вопрос {question.id} из 15
+          </span>
+        </div>
+        <span className="school-block-label">{BLOCKS[question.block]}</span>
+      </div>
+
+      {question.mechanic === "choice" ? (
+        <>
+          <h2>{question.question}</h2>
+          {question.image ? (
+            <QuestionImage src={question.image} alt="Иллюстрация к вопросу" />
+          ) : null}
+          <div className="school-choice-grid">
+            {question.options.map((option, index) => {
+              const selectedOption = selected === option;
+              const isCorrectOption = option === question.correct;
+              return (
+                <button
+                  type="button"
+                  key={option}
+                  className={`school-choice ${selectedOption ? "is-selected" : ""} ${
+                    checked && isCorrectOption ? "is-correct" : ""
+                  }`}
+                  onClick={() => !checked && setSelected(option)}
+                  disabled={checked}
+                >
+                  <span className="school-choice__letter">
+                    {String.fromCharCode(65 + index)}
+                  </span>
+                  <span>{option}</span>
+                </button>
+              );
+            })}
+          </div>
+          {!checked ? (
+            <button
+              type="button"
+              className="school-primary-button"
+              disabled={selected === null}
+              onClick={checkChoice}
+            >
+              Проверить
+            </button>
+          ) : null}
+        </>
+      ) : null}
+
+      {question.mechanic === "build" ? (
+        <>
+          <h2>Собери предложение</h2>
+          <div className="school-build-answer">
+            {buildPicked.length === 0 ? (
+              <span className="school-build-placeholder">
+                Нажимай на слова внизу
+              </span>
+            ) : (
+              buildPicked.map((item) => (
+                <button
+                  type="button"
+                  key={`${item.word}-${item.index}`}
+                  className="school-word-chip is-picked"
+                  onClick={() => {
+                    if (checked) return;
+                    setBuildPicked((current) =>
+                      current.filter((entry) => entry.index !== item.index),
+                    );
+                  }}
+                >
+                  {item.word}
+                </button>
+              ))
+            )}
+          </div>
+          <div className="school-word-bank">
+            {availableWords.map((item) => {
+              const used = buildPicked.some((entry) => entry.index === item.index);
+              return (
+                <button
+                  type="button"
+                  key={`${item.word}-${item.index}`}
+                  className={`school-word-chip ${used ? "is-used" : ""}`}
+                  disabled={used || checked}
+                  onClick={() => setBuildPicked((current) => [...current, item])}
+                >
+                  {item.word}
+                </button>
+              );
+            })}
+          </div>
+          {!checked ? (
+            <div className="school-build-actions">
+              <button
+                type="button"
+                className="school-reset-button"
+                disabled={buildPicked.length === 0}
+                onClick={() => setBuildPicked([])}
+              >
+                Сбросить
+              </button>
+              <button
+                type="button"
+                className="school-primary-button"
+                disabled={buildPicked.length !== question.words.length}
+                onClick={checkBuild}
+              >
+                Проверить
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {question.mechanic === "error" ? (
+        <>
+          <h2>Найди слово с ошибкой</h2>
+          <p className="school-instruction">
+            Нажми на слово, которое нужно исправить. Попытка одна.
+          </p>
+          <div className="school-error-sentence">
+            {question.sentence.split(/\s+/).map((word, index) => (
+              <button
+                type="button"
+                key={`${word}-${index}`}
+                className={`school-error-word ${
+                  selected === index ? "is-selected" : ""
+                } ${checked && normalize(word) === normalize(question.wrongWord) ? "is-correct" : ""}`}
+                onClick={() => !checked && setSelected(index)}
+                disabled={checked}
+              >
+                {word}
+              </button>
+            ))}
+          </div>
+          {!checked ? (
+            <button
+              type="button"
+              className="school-primary-button"
+              disabled={typeof selected !== "number"}
+              onClick={checkError}
+            >
+              Проверить
+            </button>
+          ) : null}
+        </>
+      ) : null}
+
+      {question.mechanic === "match" ? (
+        <>
+          <h2>Соедини картинки и слова</h2>
+          <p className="school-instruction">
+            Сначала выбери картинку, затем подходящее слово.
+          </p>
+          <div className="school-match-grid">
+            <div className="school-match-images">
+              {question.images.map((image) => {
+                const paired = Boolean(matches[image.id]);
+                const isCorrectPair =
+                  checked && matches[image.id] === image.answer;
+                const isWrongPair = checked && paired && !isCorrectPair;
+                return (
+                  <button
+                    type="button"
+                    key={image.id}
+                    className={`school-match-image ${
+                      matchImage === image.id ? "is-selected" : ""
+                    } ${paired ? "is-paired" : ""} ${
+                      isCorrectPair ? "is-correct" : ""
+                    } ${isWrongPair ? "is-wrong" : ""}`}
+                    onClick={() => chooseMatchImage(image.id)}
+                    disabled={checked}
+                  >
+                    <QuestionImage
+                      src={image.src}
+                      alt={image.alt}
+                      className="school-match-image__picture"
+                    />
+                    {checked && isCorrectPair ? (
+                      <span className="school-match-check" aria-hidden="true">
+                        ✓
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="school-match-words">
+              {matchWords.map((word) => {
+                const paired = Object.values(matches).includes(word);
+                return (
+                  <button
+                    type="button"
+                    key={word}
+                    className={`school-match-word ${
+                      paired ? "is-paired" : ""
+                    }`}
+                    onClick={() => chooseMatchWord(word)}
+                    disabled={paired || checked || !matchImage}
+                  >
+                    {word}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {!checked ? (
+            <button
+              type="button"
+              className="school-primary-button"
+              disabled={
+                Object.keys(matches).length !== question.images.length
+              }
+              onClick={checkMatch}
+            >
+              Проверить
+            </button>
+          ) : null}
+        </>
+      ) : null}
+
+      {question.mechanic === "truefalse" ? (
+        <>
+          <h2>Это правда?</h2>
+          <QuestionImage src={question.image} alt="Иллюстрация к утверждению" />
+          <p className="school-tf-statement">{question.statement}</p>
+          <div className="school-truefalse">
+            <button
+              type="button"
+              className={`school-tf-button school-tf-button--true ${
+                selected === "true" ? "is-selected" : ""
+              }`}
+              onClick={() => !checked && checkTrueFalse(true)}
+              disabled={checked}
+            >
+              <span aria-hidden="true">✓</span> True
+            </button>
+            <button
+              type="button"
+              className={`school-tf-button school-tf-button--false ${
+                selected === "false" ? "is-selected" : ""
+              }`}
+              onClick={() => !checked && checkTrueFalse(false)}
+              disabled={checked}
+            >
+              <span aria-hidden="true">×</span> False
+            </button>
+          </div>
+        </>
+      ) : null}
+
+      {question.mechanic === "odd" ? (
+        <>
+          <h2>Какое слово лишнее?</h2>
+          <div className="school-odd-grid">
+            {question.words.map((word, index) => (
+              <button
+                type="button"
+                key={word}
+                className={`school-odd-word ${
+                  selected === index ? "is-selected" : ""
+                } ${checked && word === question.correct ? "is-correct" : ""}`}
+                onClick={() => !checked && setSelected(index)}
+                disabled={checked}
+              >
+                {word}
+              </button>
+            ))}
+          </div>
+          {!checked ? (
+            <button
+              type="button"
+              className="school-primary-button"
+              disabled={typeof selected !== "number"}
+              onClick={checkOdd}
+            >
+              Проверить
+            </button>
+          ) : null}
+        </>
+      ) : null}
+
+      {hintButton}
+      {showHint && question.hint ? (
+        <p className="school-hint">{question.hint}</p>
+      ) : null}
+
+      {checked ? (
+        <div
+          className={`school-feedback ${
+            correct ? "school-feedback--correct" : "school-feedback--gentle"
+          }`}
+        >
+          <strong>{correct ? "Отлично! Всё верно." : "Почти получилось!"}</strong>
+          {!correct ? (
+            <>
+              <p>
+                {question.mechanic === "error"
+                  ? `Правильно так: ${question.correctSentence}`
+                  : question.mechanic === "build"
+                    ? `Правильно так: ${question.correct}`
+                    : "Ничего страшного — сейчас разберёмся."}
+              </p>
+              <p className="school-explanation">
+                {QUESTION_META[question.id].explanation}
+              </p>
+            </>
+          ) : (
+            <p>Ты справился. Можно двигаться дальше.</p>
+          )}
+        </div>
+      ) : null}
+
+      {checked ? (
+        <button type="button" className="school-primary-button" onClick={onNext}>
+          {isLast ? "Показать результат" : "Дальше"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export default function SchoolTest() {
+  const [started, setStarted] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<number, boolean>>({});
+  const [responses, setResponses] = useState<
+    Record<number, ResponseSnapshot>
+  >({});
+  const [finished, setFinished] = useState(false);
+
+  const question = QUESTIONS[index];
+  const score = Object.values(answers).filter(Boolean).length;
+  const progressPercent = ((index + 1) / QUESTIONS.length) * 100;
+
+  const complete = (correct: boolean, response: ResponseSnapshot) => {
+    setAnswers((current) =>
+      current[question.id] !== undefined
+        ? current
+        : { ...current, [question.id]: correct },
+    );
+    setResponses((current) =>
+      current[question.id] !== undefined
+        ? current
+        : { ...current, [question.id]: response },
+    );
+  };
+
+  const next = () => {
+    if (index === QUESTIONS.length - 1) {
+      setFinished(true);
+      return;
+    }
+    setIndex((current) => current + 1);
+  };
+
+  const restart = () => {
+    setStarted(false);
+    setIndex(0);
+    setAnswers({});
+    setResponses({});
+    setFinished(false);
+  };
+
+  if (!started) {
+    return (
+      <section className="school-test-page">
+        <div className="school-test-decor" aria-hidden="true">
+          <span className="school-cloud school-cloud--one" />
+          <span className="school-cloud school-cloud--two" />
+          <span className="school-star school-star--one">★</span>
+          <span className="school-star school-star--two">★</span>
+          <span className="school-dot school-dot--one" />
+          <span className="school-dot school-dot--two" />
+        </div>
+        <div className="school-test-shell">
+          <div className="school-test-hero">
+            <div className="school-test-hero__copy">
+              <p className="school-test-eyebrow">NeoLeng · школьные тесты</p>
+              <h1>Английский 2 класс</h1>
+              <p>
+                Давай проверим, что ты уже знаешь! Тебя ждут короткие задания про
+                алфавит, животных и любимые игрушки.
+              </p>
+              <div className="school-hero-meta">
+                <span>15 заданий</span>
+                <span>3 блока</span>
+                <span>5–7 минут</span>
+              </div>
+              <button
+                type="button"
+                className="school-start-button"
+                onClick={() => setStarted(true)}
+              >
+                Начать!
+              </button>
+            </div>
+            <div className="school-hero-illustration">
+              <Image
+                src="/school-tests/2-class/frog.png"
+                alt="Весёлая лягушка"
+                width={1402}
+                height={1122}
+                priority
+              />
+              <span className="school-hero-bubble">Let&apos;s go!</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (finished) {
+    return (
+      <ResultScreen
+        score={score}
+        answers={answers}
+        onRestart={restart}
+      />
+    );
+  }
+
+  return (
+    <section className="school-test-page">
+      <div className="school-test-decor" aria-hidden="true">
+        <span className="school-cloud school-cloud--one" />
+        <span className="school-cloud school-cloud--two" />
+        <span className="school-star school-star--one">★</span>
+      </div>
+      <div className="school-test-shell">
+        <div className="school-test-progress-head">
+          <Link href="/" className="school-back-link">
+            ← На главную
+          </Link>
+          <span>
+            Вопрос {index + 1} из {QUESTIONS.length}
+          </span>
+        </div>
+        <div className="school-progress" aria-label="Прогресс теста">
+          <span
+            className="school-progress__fill"
+            style={{ width: `${progressPercent}%` }}
+          />
+          <span
+            className="school-progress__marker"
+            style={{ left: `${progressPercent}%` }}
+            aria-hidden="true"
+          />
+        </div>
+        <div className="school-progress-dots" aria-hidden="true">
+          {QUESTIONS.map((item, dotIndex) => (
+            <span
+              key={item.id}
+              className={`${dotIndex < index ? "is-done" : ""} ${
+                dotIndex === index ? "is-current" : ""
+              }`}
+            />
+          ))}
+        </div>
+        <QuestionView
+          key={question.id}
+          question={question}
+          onComplete={complete}
+          onNext={next}
+          onBack={index > 0 ? () => setIndex((current) => current - 1) : undefined}
+          initialResponse={responses[question.id]}
+          isLast={index === QUESTIONS.length - 1}
+        />
+      </div>
+    </section>
+  );
+}
+
+function ResultScreen({
+  score,
+  answers,
+  onRestart,
+}: {
+  score: number;
+  answers: Record<number, boolean>;
+  onRestart: () => void;
+}) {
+  const level =
+    score >= 13
+      ? {
+          title: "Отличный результат!",
+          text: "Ты уверенно справляешься с заданиями второго класса. Здорово!",
+          className: "school-result--high",
+        }
+      : score >= 9
+        ? {
+            title: "Хороший результат!",
+            text: "Основные знания уже есть. Осталось повторить пару тем — и станет ещё увереннее.",
+            className: "school-result--mid",
+          }
+        : {
+            title: "Хорошее начало!",
+            text: "Некоторые темы пока требуют практики. Это нормально: ошибки помогают понять, что повторить.",
+            className: "school-result--low",
+          };
+
+  const blockResults = ([1, 2, 3] as Block[]).map((block) => {
+    const blockQuestions = QUESTIONS.filter((item) => item.block === block);
+    const correct = blockQuestions.filter((item) => answers[item.id]).length;
+    return { block, correct, total: blockQuestions.length };
+  });
+
+  const weakCategories = Array.from(
+    new Set(
+      QUESTIONS.filter((item) => !answers[item.id]).map(
+        (item) => QUESTION_META[item.id].category,
+      ),
+    ),
+  );
+
+  const passedBlocks = blockResults.filter((block) => block.correct >= 4);
+  const weakBlocks = blockResults.filter((block) => block.correct < 4);
+
+  return (
+    <section className="school-test-page">
+      <div className="school-test-decor" aria-hidden="true" />
+      <div className="school-test-shell">
+        <div className={`school-result ${level.className}`}>
+          <p className="school-test-eyebrow">Тест завершён</p>
+          <h1>{level.title}</h1>
+          <p className="school-result__intro">{level.text}</p>
+
+          <div className="school-result__score">
+            <strong>{score}</strong>
+            <span>из 15 правильных</span>
+          </div>
+
+          <div className="school-block-results">
+            {blockResults.map(({ block, correct, total }) => {
+              const passed = correct >= 4;
+              return (
+                <div className="school-block-result" key={block}>
+                  <div>
+                    <span>Блок {block}</span>
+                    <strong>{BLOCKS[block]}</strong>
+                  </div>
+                  <div className={passed ? "is-passed" : "is-practice"}>
+                    {correct} / {total}
+                    <small>{passed ? "Отлично" : "Стоит повторить"}</small>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="school-result__advice">
+            <strong>
+              {weakCategories.length
+                ? "Что стоит потренировать:"
+                : "Что получилось:"}
+            </strong>
+            {weakCategories.length ? (
+              weakCategories.map((category) => (
+                <p key={category}>{CATEGORY_ADVICE[category]}</p>
+              ))
+            ) : (
+              <p>
+                Ты справился со всеми темами: алфавит, животные, can и have got.
+                Можно двигаться к новым заданиям!
+              </p>
+            )}
+          </div>
+
+          <p className="school-result__note">
+            {weakBlocks.length
+              ? `Получилось ${passedBlocks.length} из 3 блоков. Это хороший повод повторить ${weakBlocks
+                  .map((block) => `блок ${block.block}`)
+                  .join(" и ")} спокойно, без спешки.`
+              : "Все три блока получились. Отличная работа!"}
+          </p>
+
+          <div className="school-result__actions">
+            <button
+              type="button"
+              className="school-primary-button"
+              onClick={onRestart}
+            >
+              Пройти ещё раз
+            </button>
+            <Link href="/learning" className="school-secondary-button">
+              Перейти к урокам
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

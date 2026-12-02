@@ -15,6 +15,7 @@ import "./learning-enhance.css";
 import "./pricing.css";
 import logo from "./neoleng-logo.png";
 import AuthLink from "./components/AuthLink";
+import SchoolTestsAccordion from "./components/SchoolTestsAccordion";
 import AnalyticsConsent from "./components/AnalyticsConsent";
 import AnalyticsPrivacy from "./components/AnalyticsPrivacy";
 import YandexMetrica from "./components/YandexMetrica";
@@ -101,6 +102,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                   <Link href="/cefr" className="nav-link">
                     Уровни CEFR
                   </Link>
+                </li>
+                <li className="site-nav__school">
+                  <SchoolTestsAccordion />
                 </li>
                 <Suspense
                   fallback={
