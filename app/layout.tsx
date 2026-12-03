@@ -38,8 +38,8 @@ export const metadata: Metadata = {
     "Пройдите бесплатный онлайн-тест по английскому языку за 5–10 минут. Определите свой уровень от Pre-A1 до C2, получите разбор ошибок и рекомендации по обучению.",
   icons: {
     icon: [
+      { url: "/favicon-120.png", sizes: "120x120", type: "image/png" },
       { url: "/favicon.png", sizes: "256x256", type: "image/png" },
-      { url: "/icon.png", sizes: "256x256", type: "image/png" },
     ],
     apple: [{ url: "/apple-icon.png", sizes: "256x256", type: "image/png" }],
   },
