@@ -133,7 +133,11 @@ export class SkillTracker {
   }
 
   /** Учесть ответ. Здесь же принимаются все решения о смене уровня. */
-  record(item: Item, correct: boolean): void {
+  record(
+    item: Item,
+    correct: boolean,
+    options: { deferDecision?: boolean } = {},
+  ): void {
     const attempt = this.getAttempt(item.cefrLevel);
 
     attempt.items += 1;
@@ -155,6 +159,13 @@ export class SkillTracker {
     // Дополнительные задания на уже подтверждённом уровне только усиливают
     // доказательства и не могут его отменить.
     if (attempt.claimed) {
+      return;
+    }
+
+    // Reading идёт парой вопросов к одному тексту. Не меняем уровень между
+    // вопросами пары: иначе второй вопрос может создать новую попытку уже
+    // проваленного уровня и увести следующий текст не туда.
+    if (options.deferDecision) {
       return;
     }
 

@@ -46,7 +46,7 @@ interface Session {
 
 interface AnswerStep {
   item: Item;
-  selectedOptionId: string;
+  selectedOptionId: string | null;
 }
 
 const SKILL_BADGES: Record<Skill, string> = {
@@ -78,6 +78,7 @@ export default function TestRunner({
 }) {
   const [session, setSession] = useState<Session | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [unknownSelected, setUnknownSelected] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [finishOpen, setFinishOpen] = useState(false);
@@ -112,6 +113,7 @@ export default function TestRunner({
       setHistory([]);
       setViewIndex(null);
       setSelected(null);
+      setUnknownSelected(false);
       setResult(null);
       setError(null);
       setFinishOpen(false);
@@ -184,7 +186,8 @@ export default function TestRunner({
           skill: entry.item.skill,
           question: entry.item.stem,
           correctAnswer: correct?.text ?? "",
-          selectedAnswer: selected?.text ?? "",
+          selectedAnswer:
+            entry.selectedOptionId === null ? "Не знаю" : selected?.text ?? "",
           explanation: entry.item.explanation ?? null,
           passageId: entry.item.passageId ?? null,
         };
@@ -203,7 +206,8 @@ export default function TestRunner({
         topic: entry.item.topic,
         question: entry.item.stem,
         correct: entry.correct,
-        selectedAnswer: selected?.text ?? "",
+        selectedAnswer:
+          entry.selectedOptionId === null ? "Не знаю" : selected?.text ?? "",
         correctAnswer: correct?.text ?? "",
         passageId: entry.item.passageId ?? null,
       };
@@ -236,8 +240,8 @@ export default function TestRunner({
       });
   }, [isAuthenticated, result]);
 
-  const saveEditedAnswer = () => {
-    if (!session || viewIndex === null || !selected) return;
+  const saveEditedAnswer = (answer: string | null = selected) => {
+    if (!session || viewIndex === null) return;
 
     try {
       const engine = new CefrTestEngine({
@@ -258,10 +262,10 @@ export default function TestRunner({
         throw new Error("Не удалось вернуться к изменяемому вопросу.");
       }
 
-      const outcome = engine.submitAnswer(selected);
+      const outcome = engine.submitAnswer(answer);
       const nextHistory = [
         ...history.slice(0, viewIndex),
-        { item: edited.item, selectedOptionId: selected },
+        { item: edited.item, selectedOptionId: answer },
       ];
       setHistory(nextHistory);
 
@@ -270,6 +274,7 @@ export default function TestRunner({
         setSession(null);
         setViewIndex(null);
         setSelected(null);
+        setUnknownSelected(false);
         setFinishOpen(false);
         return;
       }
@@ -286,6 +291,7 @@ export default function TestRunner({
       });
       setViewIndex(null);
       setSelected(null);
+      setUnknownSelected(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (cause) {
       setError(
@@ -296,26 +302,27 @@ export default function TestRunner({
     }
   };
 
-  const submit = () => {
-    if (!session || !selected) return;
+  const submitValue = (answer: string | null) => {
+    if (!session) return;
 
     if (viewIndex !== null) {
-      saveEditedAnswer();
+      saveEditedAnswer(answer);
       return;
     }
 
     try {
       const step: AnswerStep = {
         item: session.item,
-        selectedOptionId: selected,
+        selectedOptionId: answer,
       };
-      const outcome = session.engine.submitAnswer(selected);
+      const outcome = session.engine.submitAnswer(answer);
       setHistory((previous) => [...previous, step]);
 
       if (outcome.finished) {
         setResult(session.engine.getResult());
         setSession(null);
         setSelected(null);
+        setUnknownSelected(false);
         setFinishOpen(false);
         return;
       }
@@ -331,6 +338,7 @@ export default function TestRunner({
         seed: session.seed,
       });
       setSelected(null);
+      setUnknownSelected(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (cause) {
       setError(
@@ -341,18 +349,26 @@ export default function TestRunner({
     }
   };
 
+  const submit = () => {
+    if (!session || (!selected && !unknownSelected)) return;
+    submitValue(unknownSelected ? null : selected);
+  };
+
   const goBack = () => {
     if (!session) return;
     const index =
       viewIndex === null ? history.length - 1 : viewIndex - 1;
     if (index < 0 || !history[index]) return;
     setViewIndex(index);
-    setSelected(history[index].selectedOptionId);
+    const previous = history[index].selectedOptionId;
+    setSelected(previous);
+    setUnknownSelected(previous === null);
   };
 
   const cancelEdit = () => {
     setViewIndex(null);
     setSelected(null);
+    setUnknownSelected(false);
   };
 
   const finishEarly = () => {
@@ -362,6 +378,7 @@ export default function TestRunner({
       setResult(session.engine.finishEarly());
       setSession(null);
       setSelected(null);
+      setUnknownSelected(false);
       setFinishOpen(false);
     } catch (cause) {
       setError(
@@ -443,7 +460,7 @@ export default function TestRunner({
         <button
           type="button"
           onClick={startSession}
-          className="mt-6 inline-flex h-11 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
+          className="button button--test-primary mt-6"
         >
           Начать тест
         </button>
@@ -574,7 +591,7 @@ export default function TestRunner({
             <button
               type="button"
               onClick={() => setFinishOpen(true)}
-              className="inline-flex h-9 items-center justify-center rounded-full bg-amber-400 px-4 text-xs font-semibold text-zinc-950 shadow-lg shadow-amber-950/30 transition-colors hover:bg-amber-300"
+              className="button button--test-primary test-session-button"
             >
               Завершить тест
             </button>
@@ -637,7 +654,7 @@ export default function TestRunner({
           className="mt-4 grid gap-2"
         >
           {activeItem.options.map((option) => {
-            const active = selected === option.id;
+            const active = !unknownSelected && selected === option.id;
 
             return (
               <button
@@ -645,7 +662,10 @@ export default function TestRunner({
                 type="button"
                 role="radio"
                 aria-checked={active}
-                onClick={() => setSelected(option.id)}
+                onClick={() => {
+                  setSelected(option.id);
+                  setUnknownSelected(false);
+                }}
                 className={`flex w-full items-start gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
                   active
                     ? "border-emerald-400 bg-emerald-400/10"
@@ -667,6 +687,33 @@ export default function TestRunner({
               </button>
             );
           })}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={unknownSelected}
+            onClick={() => {
+              setSelected(null);
+              setUnknownSelected(true);
+            }}
+            className={`flex w-full items-start gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+              unknownSelected
+                ? "border-emerald-400 bg-emerald-400/10"
+                : "border-white/10 bg-white/[0.03] hover:border-white/25 hover:bg-white/[0.06]"
+            }`}
+          >
+            <span
+              className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${
+                unknownSelected
+                  ? "border-emerald-400 bg-emerald-400 text-zinc-950"
+                  : "border-white/15 text-zinc-400"
+              }`}
+            >
+              ?
+            </span>
+            <span className="text-sm leading-6 text-zinc-100 sm:text-base">
+              Не знаю
+            </span>
+          </button>
         </div>
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -676,8 +723,8 @@ export default function TestRunner({
           <button
             type="button"
             onClick={submit}
-            disabled={!selected}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:bg-white/20 disabled:text-zinc-500"
+            disabled={!selected && !unknownSelected}
+            className="button button--test-primary"
           >
             {editing
               ? "Сохранить и продолжить"
@@ -729,7 +776,7 @@ export default function TestRunner({
               <button
                 type="button"
                 onClick={finishEarly}
-                className="inline-flex h-10 items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-zinc-200"
+                className="button button--test-primary"
               >
                 Завершить тест
               </button>
@@ -1103,7 +1150,9 @@ function ReviewErrorCard({ entry }: { entry: AnswerReview }) {
       ) : null}
       <p className="cefr-review-card__answer cefr-review-card__answer--wrong">
         <span>Ваш ответ</span>
-        {selected?.text ?? "—"}
+        {entry.selectedOptionId === null
+          ? "Не знаю"
+          : selected?.text ?? "—"}
       </p>
       <p className="cefr-review-card__answer cefr-review-card__answer--correct">
         <span>Правильный ответ</span>
@@ -1265,7 +1314,8 @@ function CefrAiAnalysis({
           topic: entry.item.topic,
           skill: entry.item.skill,
           question: entry.item.stem,
-          selectedAnswer: selected?.text ?? "",
+          selectedAnswer:
+            entry.selectedOptionId === null ? "Не знаю" : selected?.text ?? "",
           correctAnswer: correct?.text ?? "",
           explanation: entry.item.explanation ?? null,
         };

@@ -152,20 +152,25 @@ export class CefrTestEngine {
     };
   }
 
-  submitAnswer(optionId: string): AnswerOutcome {
+  submitAnswer(optionId: string | null): AnswerOutcome {
     if (this.finished || !this.current) {
       throw new Error("Тест уже завершён: отвечать больше нельзя.");
     }
 
     const item = this.current;
-    if (!item.options.some((option) => option.id === optionId)) {
+    if (
+      optionId !== null &&
+      !item.options.some((option) => option.id === optionId)
+    ) {
       throw new Error(
         `Неизвестный вариант ответа "${optionId}" для задания "${item.id}".`,
       );
     }
 
-    const correct = optionId === item.correctOptionId;
-    this.trackers[item.skill].record(item, correct);
+    const correct = optionId !== null && optionId === item.correctOptionId;
+    const deferDecision =
+      item.skill === "reading" && this.readingQueue.length > 0;
+    this.trackers[item.skill].record(item, correct, { deferDecision });
 
     this.responses.push({
       itemId: item.id,
@@ -195,6 +200,11 @@ export class CefrTestEngine {
       progress: this.progress,
       nextItem: this.current,
     };
+  }
+
+  /** Явный отказ от ответа: считается неверным, но не требует optionId. */
+  submitUnknown(): AnswerOutcome {
+    return this.submitAnswer(null);
   }
 
   /** Досрочное завершение: неотвеченные вопросы не считаются ошибками. */

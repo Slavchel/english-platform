@@ -2,7 +2,7 @@ import type { CefrLevel } from "./levels";
 import type { EngineConfig } from "./types";
 
 /** Версия алгоритма. Меняется при любом изменении правил, влияющем на результат. */
-export const ALGORITHM_VERSION = "0.1.0";
+export const ALGORITHM_VERSION = "0.2.1";
 
 /**
  * Ориентиры сложности по уровням. Пока это экспертные значения; после пилота

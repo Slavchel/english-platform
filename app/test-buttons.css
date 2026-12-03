@@ -1,3 +1,7 @@
+.test-shell button:not(:disabled) {
+  cursor: pointer;
+}
+
 .test-shell .button--test-primary {
   border: 1px solid rgba(194, 166, 109, 0.48);
   background:
@@ -11,7 +15,9 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.09),
     0 0 16px rgba(194, 166, 109, 0.1);
   color: #e8d5ad;
+  cursor: pointer;
   transition:
+    transform 220ms ease,
     border-color 0.25s ease,
     background 0.25s ease,
     box-shadow 0.25s ease,
@@ -19,6 +25,7 @@
 }
 
 .test-shell .button--test-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
   border-color: rgba(218, 190, 132, 0.68);
   background:
     linear-gradient(
@@ -38,4 +45,10 @@
   opacity: 0.45;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+.test-shell .button--test-primary.test-session-button {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 0.72rem;
 }

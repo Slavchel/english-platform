@@ -61,7 +61,7 @@ export interface Response {
   topic: string;
   format: string;
   correct: boolean;
-  selectedOptionId: string;
+  selectedOptionId: string | null;
 }
 
 export type Confidence = "high" | "medium" | "low";
@@ -156,7 +156,7 @@ export interface AnswerReview {
   /** Порядковый номер вопроса в прохождении, начиная с 1. */
   index: number;
   item: Item;
-  selectedOptionId: string;
+  selectedOptionId: string | null;
   correct: boolean;
 }
 
