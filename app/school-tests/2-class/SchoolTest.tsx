@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import { LESSON_CATALOG } from "@/lib/lessons/catalog";
 import { shuffleWithSeedDifferent } from "@/lib/lessons/shuffle";
 
 type Block = 1 | 2 | 3;
@@ -25,6 +26,7 @@ type Question =
       options: string[];
       correct: string;
       image?: string;
+      instruction?: string;
       hint?: string;
     }
   | {
@@ -33,6 +35,7 @@ type Question =
       block: Block;
       words: string[];
       correct: string;
+      image?: string;
       hint?: string;
     }
   | {
@@ -73,7 +76,7 @@ type Question =
 const BLOCKS: Record<Block, string> = {
   1: "Алфавит и базовые слова",
   2: "Животные и can / can't",
-  3: "Игрушки и have got",
+  3: "To be, местоимения и предлоги",
 };
 
 type Category =
@@ -82,7 +85,8 @@ type Category =
   | "can"
   | "word-order"
   | "plural"
-  | "have-got"
+  | "to-be"
+  | "possessives"
   | "toys"
   | "prepositions";
 
@@ -99,9 +103,9 @@ const QUESTION_META: Record<
   { category: Category; explanation: string }
 > = {
   1: {
-    category: "animals",
+    category: "toys",
     explanation:
-      "It is a cat — «Это кошка». После It is a называем животное или предмет.",
+      "teddy bear — мишка, ball — мяч, doll — кукла. Названия игрушек по-английски.",
   },
   2: {
     category: "can",
@@ -109,18 +113,18 @@ const QUESTION_META: Record<
       "A frog can jump — лягушка умеет прыгать. После can ставим глагол без to и без -s.",
   },
   3: {
-    category: "have-got",
+    category: "to-be",
     explanation:
-      "С She используем has: She has got a robot. Have got — для I, you, we, they; has got — для he, she, it.",
+      "С I используем am: I am a pupil. Запомни: I am, he/she/it is, you/we/they are.",
   },
   4: {
     category: "alphabet",
     explanation: "В английском алфавите после B идёт C.",
   },
   5: {
-    category: "have-got",
+    category: "prepositions",
     explanation:
-      "Порядок слов: I + have got + a + teddy bear. Have got не меняется после I.",
+      "The cat is in the box — кошка в коробке. In означает «внутри», on — «на», under — «под».",
   },
   6: {
     category: "can",
@@ -138,9 +142,9 @@ const QUESTION_META: Record<
       "После can нельзя добавлять -s: правильно A bird can fly.",
   },
   9: {
-    category: "have-got",
+    category: "to-be",
     explanation:
-      "С He используем has got: He has got a car. После has нужна форма got, а не get.",
+      "С they используем are: They are my friends. I am, he/she/it is, you/we/they are.",
   },
   10: {
     category: "plural",
@@ -153,9 +157,9 @@ const QUESTION_META: Record<
       "cat — кошка, dog — собака, fish — рыба. Названия животных по-английски.",
   },
   12: {
-    category: "toys",
+    category: "possessives",
     explanation:
-      "teddy bear — мишка, ball — мяч, doll — кукла. Названия игрушек по-английски.",
+      "Her name is Anna — «её зовут Анна». Для she используем her: my, your, his, her, its, our, their.",
   },
   13: {
     category: "can",
@@ -185,23 +189,58 @@ const CATEGORY_ADVICE: Record<Category, string> = {
     "Повтори порядок слов: кто + что делает + что/какой. В простом предложении цвет стоит перед предметом.",
   plural:
     "Повтори множественное число: если предметов несколько, чаще всего добавляем -s: cat → cats.",
-  "have-got":
-    "Повтори have got / has got: I have got, but He/She has got. Спроси себя, кто выполняет действие.",
+  "to-be":
+    "Потренируй to be: I am, he/she/it is, you/we/they are. Например, I am a pupil. They are friends.",
+  possessives:
+    "Повтори притяжательные местоимения: my, your, his, her, its, our, their. Они показывают, кому принадлежит предмет.",
   toys:
     "Повтори названия игрушек: teddy bear, ball, doll, robot, car, kite.",
   prepositions:
     "Повтори предлоги места: in — внутри, on — на поверхности, under — под предметом.",
 };
 
+const CATEGORY_LESSON_TOPIC: Record<Category, string> = {
+  alphabet: "articles_a_an_the",
+  animals: "modals_of_ability",
+  can: "modals_of_ability",
+  "word-order": "to_be_am_is_are",
+  plural: "articles_a_an_the",
+  "to-be": "to_be_am_is_are",
+  possessives: "possessives",
+  toys: "articles_a_an_the",
+  prepositions: "prepositions_of_place",
+};
+
+const LESSON_BY_TOPIC = new Map(
+  LESSON_CATALOG.map((lesson) => [lesson.topic, lesson]),
+);
+
 const QUESTIONS: Question[] = [
   {
     id: 1,
-    mechanic: "choice",
+    mechanic: "match",
     block: 1,
-    question: "Выбери правильное слово: It is a ___.",
-    options: ["cat", "dog", "table"],
-    correct: "cat",
-    image: "/school-tests/2-class/cat.png",
+    images: [
+      {
+        id: "bear",
+        src: "/school-tests/2-class/toys_match_bear.png",
+        alt: "Мишка",
+        answer: "teddy bear",
+      },
+      {
+        id: "ball",
+        src: "/school-tests/2-class/toys_match_ball.png",
+        alt: "Мяч",
+        answer: "ball",
+      },
+      {
+        id: "doll",
+        src: "/school-tests/2-class/toys_match_doll.png",
+        alt: "Кукла",
+        answer: "doll",
+      },
+    ],
+    words: ["teddy bear", "ball", "doll"],
   },
   {
     id: 2,
@@ -216,10 +255,10 @@ const QUESTIONS: Question[] = [
     id: 3,
     mechanic: "choice",
     block: 3,
-    question: "She ___ got a robot.",
-    options: ["have", "has", "is"],
-    correct: "has",
-    hint: "Сравни варианты и выбери тот, который подходит к слову She.",
+    question: "I ___ a pupil.",
+    options: ["am", "is", "are"],
+    correct: "am",
+    hint: "С I используем am. Сравни: I am, he is, they are.",
   },
   {
     id: 4,
@@ -231,10 +270,14 @@ const QUESTIONS: Question[] = [
   },
   {
     id: 5,
-    mechanic: "build",
+    mechanic: "choice",
     block: 3,
-    words: ["I", "have", "got", "a", "teddy bear"],
-    correct: "I have got a teddy bear.",
+    question: "The cat is ___ the box.",
+    options: ["in", "on", "under"],
+    correct: "in",
+    image: "/school-tests/2-class/cat-in-box.png",
+    instruction: "Посмотри на картинку и заполни пропуск.",
+    hint: "In — внутри коробки. On — на коробке, under — под коробкой.",
   },
   {
     id: 6,
@@ -242,6 +285,7 @@ const QUESTIONS: Question[] = [
     block: 2,
     words: ["A", "horse", "can", "run"],
     correct: "A horse can run.",
+    image: "/school-tests/2-class/horse.png",
   },
   {
     id: 7,
@@ -249,6 +293,7 @@ const QUESTIONS: Question[] = [
     block: 1,
     words: ["It", "is", "a", "red", "ball"],
     correct: "It is a red ball.",
+    image: "/school-tests/2-class/red-ball.png",
     hint: "Найди слова, которые называют цвет и предмет. Подумай, в каком порядке они стоят в английском предложении.",
   },
   {
@@ -264,18 +309,18 @@ const QUESTIONS: Question[] = [
     id: 9,
     mechanic: "error",
     block: 3,
-    sentence: "He has get a car.",
-    wrongWord: "get",
-    correctSentence: "He has got a car.",
-    hint: "С He используем has got. Сравни форму got с примерами have got из темы про игрушки.",
+    sentence: "They is my friends.",
+    wrongWord: "is",
+    correctSentence: "They are my friends.",
+    hint: "С they используем are. Найди форму глагола to be, которая подходит к They.",
   },
   {
     id: 10,
     mechanic: "error",
     block: 1,
-    sentence: "I have two cat.",
+    sentence: "I see two cat.",
     wrongWord: "cat",
-    correctSentence: "I have two cats.",
+    correctSentence: "I see two cats.",
   },
   {
     id: 11,
@@ -305,29 +350,12 @@ const QUESTIONS: Question[] = [
   },
   {
     id: 12,
-    mechanic: "match",
+    mechanic: "choice",
     block: 3,
-    images: [
-      {
-        id: "bear",
-        src: "/school-tests/2-class/toys_match_bear.png",
-        alt: "Мишка",
-        answer: "teddy bear",
-      },
-      {
-        id: "ball",
-        src: "/school-tests/2-class/toys_match_ball.png",
-        alt: "Мяч",
-        answer: "ball",
-      },
-      {
-        id: "doll",
-        src: "/school-tests/2-class/toys_match_doll.png",
-        alt: "Кукла",
-        answer: "doll",
-      },
-    ],
-    words: ["teddy bear", "ball", "doll"],
+    question: "This is my sister. ___ name is Anna.",
+    options: ["His", "Her", "Their"],
+    correct: "Her",
+    hint: "Sister — она. Значит, выбираем притяжательное местоимение для she.",
   },
   {
     id: 13,
@@ -362,8 +390,20 @@ function normalize(value: string) {
     .trim();
 }
 
+function buildQuestionOrder(seed: string): Question[] {
+  return ([1, 2, 3] as Block[]).flatMap((block) =>
+    shuffleWithSeedDifferent(
+      QUESTIONS.filter((question) => question.block === block),
+      `school-2-block-${block}-${seed}`,
+    ),
+  );
+}
+
 function imageUrlsFor(question: Question): string[] {
   if (question.mechanic === "choice" && question.image) {
+    return [question.image];
+  }
+  if (question.mechanic === "build" && question.image) {
     return [question.image];
   }
   if (question.mechanic === "match") {
@@ -400,6 +440,7 @@ function QuestionImage({
 
 function QuestionView({
   question,
+  number,
   onComplete,
   onNext,
   onBack,
@@ -407,6 +448,7 @@ function QuestionView({
   isLast,
 }: {
   question: Question;
+  number: number;
   onComplete: (correct: boolean, response: ResponseSnapshot) => void;
   onNext: () => void;
   onBack?: () => void;
@@ -472,6 +514,12 @@ function QuestionView({
     if (question.mechanic !== "build") return;
     const sentence = buildPicked.map((item) => item.word).join(" ");
     lockAnswer(normalize(sentence) === normalize(question.correct));
+  };
+
+  const skipBuild = () => {
+    if (question.mechanic !== "build") return;
+    lockAnswer(false, { buildPicked: [], selected: null });
+    onNext();
   };
 
   const checkError = () => {
@@ -541,7 +589,7 @@ function QuestionView({
             </button>
           ) : null}
           <span className="school-question__badge">
-            Вопрос {question.id} из 15
+            Вопрос {number} из 15
           </span>
         </div>
         <span className="school-block-label">{BLOCKS[question.block]}</span>
@@ -549,6 +597,9 @@ function QuestionView({
 
       {question.mechanic === "choice" ? (
         <>
+          {question.instruction ? (
+            <p className="school-instruction">{question.instruction}</p>
+          ) : null}
           <h2>{question.question}</h2>
           {question.image ? (
             <QuestionImage src={question.image} alt="Иллюстрация к вопросу" />
@@ -591,6 +642,12 @@ function QuestionView({
       {question.mechanic === "build" ? (
         <>
           <h2>Собери предложение</h2>
+          {question.image ? (
+            <QuestionImage
+              src={question.image}
+              alt="Иллюстрация к предложению"
+            />
+          ) : null}
           <div className="school-build-answer">
             {buildPicked.length === 0 ? (
               <span className="school-build-placeholder">
@@ -639,6 +696,13 @@ function QuestionView({
                 onClick={() => setBuildPicked([])}
               >
                 Сбросить
+              </button>
+              <button
+                type="button"
+                className="school-skip-button"
+                onClick={skipBuild}
+              >
+                Пропустить
               </button>
               <button
                 type="button"
@@ -863,6 +927,9 @@ function QuestionView({
 
 export default function SchoolTest() {
   const [started, setStarted] = useState(false);
+  const [questionOrder, setQuestionOrder] = useState<Question[]>(() =>
+    buildQuestionOrder("initial"),
+  );
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, boolean>>({});
   const [responses, setResponses] = useState<
@@ -870,15 +937,21 @@ export default function SchoolTest() {
   >({});
   const [finished, setFinished] = useState(false);
 
-  const question = QUESTIONS[index];
+  const beginTest = () => {
+    setQuestionOrder(buildQuestionOrder(String(Date.now())));
+    setIndex(0);
+    setStarted(true);
+  };
+
+  const question = questionOrder[index];
   const score = Object.values(answers).filter(Boolean).length;
-  const progressPercent = ((index + 1) / QUESTIONS.length) * 100;
+  const progressPercent = ((index + 1) / questionOrder.length) * 100;
 
   useEffect(() => {
     if (!started) return;
 
     const urls = Array.from(
-      new Set(QUESTIONS.slice(index, index + 5).flatMap(imageUrlsFor)),
+      new Set(questionOrder.slice(index, index + 5).flatMap(imageUrlsFor)),
     );
     if (!urls.length) return;
 
@@ -891,7 +964,7 @@ export default function SchoolTest() {
     }, 120);
 
     return () => window.clearTimeout(timer);
-  }, [index, started]);
+  }, [index, questionOrder, started]);
 
   const complete = (correct: boolean, response: ResponseSnapshot) => {
     setAnswers((current) =>
@@ -907,7 +980,7 @@ export default function SchoolTest() {
   };
 
   const next = () => {
-    if (index === QUESTIONS.length - 1) {
+    if (index === questionOrder.length - 1) {
       setFinished(true);
       return;
     }
@@ -940,7 +1013,7 @@ export default function SchoolTest() {
               <h1>Английский 2 класс</h1>
               <p>
                 Давай проверим, что ты уже знаешь! Тебя ждут короткие задания про
-                алфавит, животных и любимые игрушки.
+                алфавит, игрушки, животных, can и грамматику: to be, местоимения и предлоги.
               </p>
               <div className="school-hero-meta">
                 <span>15 заданий</span>
@@ -950,7 +1023,7 @@ export default function SchoolTest() {
               <button
                 type="button"
                 className="school-start-button"
-                onClick={() => setStarted(true)}
+                onClick={beginTest}
               >
                 Начать!
               </button>
@@ -994,7 +1067,7 @@ export default function SchoolTest() {
             ← На главную
           </Link>
           <span>
-            Вопрос {index + 1} из {QUESTIONS.length}
+            Вопрос {index + 1} из {questionOrder.length}
           </span>
         </div>
         <div className="school-progress" aria-label="Прогресс теста">
@@ -1009,7 +1082,7 @@ export default function SchoolTest() {
           />
         </div>
         <div className="school-progress-dots" aria-hidden="true">
-          {QUESTIONS.map((item, dotIndex) => (
+          {questionOrder.map((item, dotIndex) => (
             <span
               key={item.id}
               className={`${dotIndex < index ? "is-done" : ""} ${
@@ -1021,11 +1094,12 @@ export default function SchoolTest() {
         <QuestionView
           key={question.id}
           question={question}
+          number={index + 1}
           onComplete={complete}
           onNext={next}
           onBack={index > 0 ? () => setIndex((current) => current - 1) : undefined}
           initialResponse={responses[question.id]}
-          isLast={index === QUESTIONS.length - 1}
+          isLast={index === questionOrder.length - 1}
         />
       </div>
     </section>
@@ -1076,6 +1150,16 @@ function ResultScreen({
 
   const passedBlocks = blockResults.filter((block) => block.correct >= 4);
   const weakBlocks = blockResults.filter((block) => block.correct < 4);
+  const recommendedLessons = Array.from(
+    new Set(
+      weakCategories
+        .map((category) => CATEGORY_LESSON_TOPIC[category])
+        .filter((topic): topic is string => Boolean(topic)),
+    ),
+  ).flatMap((topic) => {
+    const lesson = LESSON_BY_TOPIC.get(topic);
+    return lesson ? [lesson] : [];
+  });
 
   return (
     <section className="school-test-page">
@@ -1121,8 +1205,8 @@ function ResultScreen({
               ))
             ) : (
               <p>
-                Ты справился со всеми темами: алфавит, животные, can и have got.
-                Можно двигаться к новым заданиям!
+                Ты справился со всеми темами: алфавит, игрушки, животные, can,
+                to be, местоимения и предлоги. Можно двигаться к новым заданиям!
               </p>
             )}
           </div>
@@ -1134,6 +1218,29 @@ function ResultScreen({
                   .join(" и ")} спокойно, без спешки.`
               : "Все три блока получились. Отличная работа!"}
           </p>
+
+          {recommendedLessons.length ? (
+            <div className="school-result__lessons">
+              <strong>Хочешь закрепить темы?</strong>
+              <p>
+                У нас есть короткие интерактивные уроки по темам, где были
+                ошибки. Выбери тот, который хочется разобрать спокойно.
+              </p>
+              <div className="school-lesson-grid">
+                {recommendedLessons.map((lesson) => (
+                  <Link
+                    href={`/lesson/${lesson.topic}?context=library`}
+                    className="school-lesson-card"
+                    key={lesson.topic}
+                  >
+                    <span>Уровень {lesson.level}</span>
+                    <strong>{lesson.title}</strong>
+                    <small>Открыть урок →</small>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <div className="school-result__actions">
             <button

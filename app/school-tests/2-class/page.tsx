@@ -6,7 +6,7 @@ import "./school-test.css";
 export const metadata: Metadata = {
   title: "Английский 2 класс — школьный тест NeoLeng",
   description:
-    "Добрый интерактивный тест по английскому языку для второго класса: алфавит, животные, can/can't, игрушки и have got.",
+    "Добрый интерактивный тест по английскому языку для второго класса: алфавит, животные, can/can't, to be, притяжательные местоимения и предлоги места.",
 };
 
 export default function SchoolTestPage() {
