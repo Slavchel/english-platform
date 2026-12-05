@@ -1,0 +1,24 @@
+# NeoLeng Caddy configuration.
+#
+# Automatic HTTP->HTTPS redirects are disabled so that robots.txt and
+# sitemap.xml can also be read over plain HTTP. All other HTTP requests are
+# redirected explicitly.
+
+{
+	auto_https disable_redirects
+}
+
+http://neoleng.ru {
+	@seo path /robots.txt /sitemap.xml
+	handle @seo {
+		reverse_proxy 127.0.0.1:3000
+	}
+	handle {
+		redir https://neoleng.ru{uri} 308
+	}
+}
+
+neoleng.ru {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+}
