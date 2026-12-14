@@ -1,6 +1,5 @@
-import OpenAI from "openai";
-
 import { auth } from "@/auth";
+import { generateAI, hasConfiguredAiProvider } from "@/lib/ai";
 import { isCefrLevel } from "@/lib/cefr/levels";
 import { prisma } from "@/lib/prisma";
 import type { CefrTestAnalysis } from "@/lib/cefr/test-analysis";
@@ -23,12 +22,11 @@ import {
   refundSpeakingUsage,
 } from "@/lib/subscription/server";
 
-const DEEPSEEK_BASE_URL = "https://api.deepseek.com";
-const DEEPSEEK_MODEL = "deepseek-flash";
 const MAX_MESSAGE_LENGTH = 1200;
 const MAX_MESSAGES = 20;
 const RATE_LIMIT = 8;
 const RATE_WINDOW_MS = 60_000;
+const AI_TOTAL_TIMEOUT_MS = 360_000;
 
 interface IncomingMessage {
   role: "user" | "assistant";
@@ -406,7 +404,7 @@ function parseTestAnalysisJson(content: string): unknown {
   try {
     return extractJson(content);
   } catch {
-    // DeepSeek can hit the 800-token limit in the middle of the
+    // The provider can hit the 800-token limit in the middle of the
     // recommended_topics array. Close the partial string/array/object instead
     // of discarding an otherwise useful analysis.
     return repairTruncatedJson(content);
@@ -561,53 +559,6 @@ function normalizeTestAnalysis(
   };
 }
 
-function createClient(apiKey: string): OpenAI {
-  return new OpenAI({
-    apiKey,
-    baseURL: DEEPSEEK_BASE_URL,
-  });
-}
-
-async function completeDeepSeek(
-  apiKey: string,
-  messages: ChatMessage[],
-  options: {
-    temperature: number;
-    maxTokens: number;
-    signal: AbortSignal;
-    json?: boolean;
-    thinkingDisabled?: boolean;
-  },
-): Promise<{ content: string; finishReason: string | null }> {
-  const client = createClient(apiKey);
-  const payload = {
-    model: DEEPSEEK_MODEL,
-    messages,
-    temperature: options.temperature,
-    max_tokens: options.maxTokens,
-    ...(options.json
-      ? { response_format: { type: "json_object" as const } }
-      : {}),
-    ...(options.thinkingDisabled
-      ? { thinking: { type: "disabled" as const } }
-      : {}),
-  } as unknown as Parameters<typeof client.chat.completions.create>[0];
-
-  const completion = (await client.chat.completions.create(payload, {
-    signal: options.signal,
-  })) as {
-    choices: Array<{
-      finish_reason?: string | null;
-      message?: { content?: string | null };
-    }>;
-  };
-
-  return {
-    content: completion.choices[0]?.message?.content?.trim() ?? "",
-    finishReason: completion.choices[0]?.finish_reason ?? null,
-  };
-}
-
 function truncationNotice(
   content: string,
   finishReason: string | null,
@@ -635,7 +586,7 @@ function aiErrorResponse(
     return Response.json(
       {
         error:
-          "Лимит запросов DeepSeek исчерпан. Попробуйте позже.",
+          "Лимит запросов AI исчерпан. Попробуйте позже.",
       },
       { status: 429, headers: { "Retry-After": "3600" } },
     );
@@ -716,7 +667,6 @@ async function persistAiAnalysis(
 }
 
 async function evaluateSpeaking(
-  apiKey: string,
   body: unknown,
   userEmail: string | null,
   isAdmin: boolean,
@@ -825,13 +775,12 @@ async function evaluateSpeaking(
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000);
+  const timeout = setTimeout(() => controller.abort(), AI_TOTAL_TIMEOUT_MS);
 
   let rawResponse: string | null = null;
 
   try {
-    const completion = await completeDeepSeek(
-      apiKey,
+    const completion = await generateAI(
       [
         { role: "system", content: EVALUATION_SYSTEM_PROMPT },
         {
@@ -930,7 +879,6 @@ function unwrapTestAnalysis(value: unknown): unknown {
 }
 
 async function analyzeTest(
-  apiKey: string,
   body: unknown,
   userEmail: string | null,
   isAdmin: boolean,
@@ -1010,11 +958,10 @@ async function analyzeTest(
   );
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 100_000);
+  const timeout = setTimeout(() => controller.abort(), AI_TOTAL_TIMEOUT_MS);
 
   try {
-    const completion = await completeDeepSeek(
-      apiKey,
+    const completion = await generateAI(
       [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: context },
@@ -1095,8 +1042,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const apiKey = process.env.DEEPSEEK_API_KEY;
-  if (!apiKey) {
+  if (!hasConfiguredAiProvider()) {
     return Response.json(
       { error: "Emma временно недоступна. Попробуйте позже." },
       { status: 503 },
@@ -1126,7 +1072,6 @@ export async function POST(request: Request): Promise<Response> {
     (body as Record<string, unknown>).action === "evaluate"
   ) {
     return evaluateSpeaking(
-      apiKey,
       body,
       session.user.email ?? null,
       Boolean(session.user.isAdmin),
@@ -1139,7 +1084,6 @@ export async function POST(request: Request): Promise<Response> {
     (body as Record<string, unknown>).action === "analyze-test"
   ) {
     return analyzeTest(
-      apiKey,
       body,
       session.user.email ?? null,
       Boolean(session.user.isAdmin),
@@ -1173,11 +1117,10 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000);
+  const timeout = setTimeout(() => controller.abort(), AI_TOTAL_TIMEOUT_MS);
 
   try {
-    const completion = await completeDeepSeek(
-      apiKey,
+    const completion = await generateAI(
       buildChatMessages(parsed),
       { temperature: 0.7, maxTokens: 2048, signal: controller.signal },
     );
