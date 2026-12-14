@@ -5,7 +5,10 @@ import {
   type LearnerProfile,
 } from "@/lib/neuro-tutor/buildLearnerProfile";
 import { getTutorAdminUser } from "@/lib/neuro-tutor/access";
-import { isAnalysisRequest } from "@/lib/neuro-tutor/intent";
+import {
+  isExplicitAnalysisRequest,
+  isShortAnalysisConsent,
+} from "@/lib/neuro-tutor/intent";
 import {
   buildTutorSystemPrompt,
   TUTOR_NO_DATA,
@@ -73,7 +76,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  let body: { sessionId?: unknown; content?: unknown };
+  let body: { sessionId?: unknown; content?: unknown; action?: unknown };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -125,8 +128,11 @@ export async function POST(request: Request): Promise<Response> {
     data: { sessionId: session.id, role: "user", content },
   });
 
+  const forceAnalysis = body.action === "analyze";
   const analysisRequested =
-    !session.analysisDone && isAnalysisRequest(content);
+    forceAnalysis ||
+    isExplicitAnalysisRequest(content) ||
+    (!session.analysisDone && isShortAnalysisConsent(content));
   let analysisDone = session.analysisDone;
   let assistantText = "";
   let profile: LearnerProfile | null = null;

@@ -17,6 +17,9 @@ interface Session {
   messages: Message[];
 }
 
+const ANALYSIS_REQUEST =
+  "Проанализируй результаты обучения и теста. Опирайся на мои ошибки и не придумывай новые.";
+
 export default function TutorChat() {
   const [session, setSession] = useState<Session | null>(null);
   const [input, setInput] = useState("");
@@ -52,34 +55,54 @@ export default function TutorChat() {
     }
   }, [session?.messages, sending]);
 
-  const send = async () => {
-    const content = input.trim();
+  const send = async (override?: string, action?: "analyze") => {
+    const content = (override ?? input).trim();
     if (!content || !session || sending || session.status === "closed") return;
+
+    const previousMessages = session.messages;
+    const optimisticMessage: Message = {
+      id: `optimistic-${Date.now()}`,
+      role: "user",
+      content,
+      createdAt: new Date().toISOString(),
+    };
 
     setSending(true);
     setError(null);
-    setInput("");
+    if (override === undefined) setInput("");
+    setSession({
+      ...session,
+      messages: [...session.messages, optimisticMessage],
+    });
 
     try {
       const response = await fetch("/api/tutor/message", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: session.id, content }),
+        body: JSON.stringify({
+          sessionId: session.id,
+          content,
+          ...(action ? { action } : {}),
+        }),
       });
       const payload = (await response.json().catch(() => null)) as
         | { session?: Session; error?: string }
         | null;
 
+      if (payload?.session) setSession(payload.session);
+
       if (!response.ok || !payload?.session) {
         setError(payload?.error || "Не удалось получить ответ.");
-        setInput(content);
+        if (!payload?.session) {
+          setSession({ ...session, messages: previousMessages });
+        }
+        if (override === undefined) setInput(content);
         return;
       }
-
-      setSession(payload.session);
     } catch {
       setError("Не удалось получить ответ. Попробуйте ещё раз.");
-      setInput(content);
+      setSession({ ...session, messages: previousMessages });
+      if (override === undefined) setInput(content);
     } finally {
       setSending(false);
     }
@@ -116,6 +139,17 @@ export default function TutorChat() {
           </div>
         </div>
       </header>
+
+      <div className="tutor-analysis-row">
+        <button
+          type="button"
+          className="button button--ghost tutor-analysis-button"
+          onClick={() => void send(ANALYSIS_REQUEST, "analyze")}
+          disabled={closed || sending || !session}
+        >
+          Проанализировать результаты обучения / теста
+        </button>
+      </div>
 
       <div
         ref={listRef}

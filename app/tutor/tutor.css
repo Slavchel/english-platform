@@ -1,0 +1,97 @@
+.tutor-page .speaking-page__container {
+  max-width: 1320px;
+}
+
+.tutor-page .speaking-hero {
+  grid-template-columns: 1fr;
+  min-height: 0;
+  padding-bottom: 18px;
+}
+
+.tutor-page .tutor-title {
+  max-width: none;
+  margin: 14px 0 14px;
+  white-space: nowrap;
+  font-size: clamp(1.4rem, 4.2vw, 3.4rem);
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.tutor-page .speaking-subtitle {
+  max-width: 78ch;
+}
+
+.tutor-page .speaking-chat {
+  width: 100%;
+}
+
+body .tutor-page .speaking-chat .speaking-messages {
+  min-height: 560px;
+  max-height: min(66vh, 760px);
+  gap: 11px;
+  padding: 20px 24px;
+}
+
+.tutor-page .speaking-message {
+  max-width: 86%;
+  gap: 4px;
+}
+
+body .tutor-page .speaking-chat .speaking-message--assistant .speaking-bubble,
+body .tutor-page .speaking-chat .speaking-message--user .speaking-bubble {
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.tutor-page .speaking-author {
+  font-size: 0.48rem;
+}
+
+.tutor-analysis-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 24px 0;
+}
+
+.tutor-analysis-button {
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: 0.7rem;
+}
+
+body .tutor-page .speaking-chat .speaking-composer {
+  padding: 14px 24px 0;
+}
+
+body .tutor-page .speaking-chat .speaking-input {
+  min-height: 80px;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 640px) {
+  .tutor-page .speaking-hero {
+    padding-bottom: 12px;
+  }
+
+  .tutor-page .tutor-title {
+    font-size: clamp(1.3rem, 5.6vw, 2rem);
+  }
+
+  body .tutor-page .speaking-chat .speaking-messages {
+    min-height: 440px;
+    max-height: 62vh;
+    padding: 16px;
+  }
+
+  .tutor-analysis-row {
+    padding: 10px 16px 0;
+  }
+
+  .tutor-analysis-button {
+    width: 100%;
+    min-height: 40px;
+    white-space: normal;
+    text-align: center;
+  }
+}

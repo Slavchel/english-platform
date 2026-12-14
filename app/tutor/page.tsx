@@ -5,6 +5,7 @@ import { connection } from "next/server";
 
 import { getTutorAdminUser } from "@/lib/neuro-tutor/access";
 import TutorChat from "./TutorChat";
+import "./tutor.css";
 
 export const metadata: Metadata = {
   title: "Нейро-репетитор Эмма — NeoLeng",
@@ -20,14 +21,14 @@ export default async function TutorPage() {
   if (!admin) notFound();
 
   return (
-    <section className="page-shell speaking-page">
+    <section className="page-shell speaking-page tutor-page">
       <div className="container speaking-page__container">
         <header className="speaking-hero">
           <div className="speaking-hero__copy">
             <p className="eyebrow">
               <Link href="/admin">← В админку</Link> · NeoLeng
             </p>
-            <h1 className="speaking-title">Нейро-репетитор Эмма</h1>
+            <h1 className="speaking-title tutor-title">Нейро-репетитор Эмма</h1>
             <p className="speaking-subtitle">
               Расскажите о цели в английском или попросите Эмму разобрать
               результаты тестов и уроков. Она опирается только на ваш профиль
