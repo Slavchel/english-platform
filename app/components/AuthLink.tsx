@@ -19,11 +19,18 @@ export default async function AuthLink() {
         </Link>
       </li>
       {session?.user?.isAdmin ? (
-        <li>
-          <Link href="/admin" className="nav-link">
-            Админка
-          </Link>
-        </li>
+        <>
+          <li>
+            <Link href="/admin" className="nav-link">
+              Админка
+            </Link>
+          </li>
+          <li>
+            <Link href="/tutor" className="nav-link">
+              Позвать тьютора
+            </Link>
+          </li>
+        </>
       ) : null}
       {session?.user ? (
         <li>

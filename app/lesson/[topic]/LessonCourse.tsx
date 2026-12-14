@@ -14,6 +14,7 @@ import { AnimatePresence, motion } from "framer-motion";
 
 import MarkdownContent from "./MarkdownContent";
 import type { CourseStep } from "@/lib/lessons/course";
+import { recordLearningEventClient } from "@/lib/learning/client";
 import { markLessonCompleted } from "@/lib/learning/progress";
 import { shuffleWithSeed, shuffleWithSeedDifferent } from "@/lib/lessons/shuffle";
 import { categoryTheme } from "@/lib/lessons/theme";
@@ -89,6 +90,7 @@ interface LessonCourseProps {
   title: string;
   level: string;
   topic: string;
+  lessonId?: string | null;
   category?: string | null;
   content: string;
   introText?: string | null;
@@ -109,6 +111,7 @@ export default function LessonCourse({
   title,
   level,
   topic,
+  lessonId,
   category,
   content,
   introText,
@@ -162,6 +165,7 @@ export default function LessonCourse({
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [matches, setMatches] = useState<Record<string, string>>({});
   const [matchingError, setMatchingError] = useState<string | null>(null);
+  const recordedSteps = useRef<Set<string>>(new Set());
   const [testIndex, setTestIndex] = useState(0);
   const [cheatsheetOpen, setCheatsheetOpen] = useState(false);
   const [tensesMapOpen, setTensesMapOpen] = useState(false);
@@ -595,8 +599,58 @@ export default function LessonCourse({
     setWordReady(false);
   };
 
+  const recordCompletedStep = () => {
+    if (!step || !lessonId) return;
+
+    let correct: boolean | null = null;
+    let answer: string | null = null;
+
+    if (step.kind === "practice" || step.kind === "test") {
+      if (!question) return;
+      correct = selected === question.correctAnswer;
+      answer = selected ?? "";
+    } else if (step.kind === "spot") {
+      correct = true;
+      answer = spotChoice !== null ? step.words[spotChoice] ?? "" : null;
+    } else if (step.kind === "matching") {
+      correct = true;
+      answer = JSON.stringify(matches);
+    } else if (step.kind === "sorting") {
+      correct = true;
+      answer = JSON.stringify(sortAnswers);
+    } else if (step.kind === "dialogue") {
+      correct = step.turns.every(
+        (turn, index) => dialogueAnswers[index] === turn.correctOption,
+      );
+      answer = JSON.stringify(dialogueAnswers);
+    } else if (step.kind === "confidence") {
+      correct = confidenceChoice === confidenceBand?.answer;
+      answer = confidenceChoice;
+    } else if (step.kind === "word-order") {
+      correct = wordReady;
+      answer = wordBuild.join(" ");
+    }
+
+    if (correct === null) return;
+
+    const key = `${stepIndex}:${step.kind === "test" ? testIndex : 0}`;
+    if (recordedSteps.current.has(key)) return;
+    recordedSteps.current.add(key);
+
+    void recordLearningEventClient({
+      source: "lesson",
+      topic: step.topic ?? "general",
+      skill: step.skill ?? "general",
+      isCorrect: correct,
+      userAnswer: answer,
+      lessonId,
+      stepIndex,
+    });
+  };
+
   const goNext = () => {
     if (!canContinue) return;
+    recordCompletedStep();
     if (step.kind === "test") {
       if (testIndex < testQuestions.length - 1) {
         setTestIndex((current) => current + 1);

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import { recordLearningEventClient } from "@/lib/learning/client";
 import { LESSON_CATALOG } from "@/lib/lessons/catalog";
 import { shuffleWithSeedDifferent } from "@/lib/lessons/shuffle";
 
@@ -967,6 +968,16 @@ export default function SchoolTest() {
   }, [index, questionOrder, started]);
 
   const complete = (correct: boolean, response: ResponseSnapshot) => {
+    if (answers[question.id] !== undefined) return;
+
+    void recordLearningEventClient({
+      source: "school_test",
+      topic: QUESTION_META[question.id].category,
+      isCorrect: correct,
+      userAnswer: JSON.stringify(response),
+      stepIndex: index,
+    });
+
     setAnswers((current) =>
       current[question.id] !== undefined
         ? current

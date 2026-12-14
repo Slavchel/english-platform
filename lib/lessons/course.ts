@@ -15,7 +15,13 @@ export type IntroType =
   | "comparison"
   | "context";
 
-export type CourseStep =
+type CourseStepBase = {
+  topic?: string;
+  skill?: string;
+};
+
+export type CourseStep = CourseStepBase &
+  (
   | {
       kind: "intro";
       eyebrow: string;
@@ -173,7 +179,8 @@ export type CourseStep =
       title: string;
       lead: string;
       formula: readonly string[];
-    };
+    }
+  );
 
 export interface CourseTestQuestion {
   id: string;
@@ -189,6 +196,8 @@ export const PRESENT_CONTINUOUS_COURSE: readonly CourseStep[] = [
     kind: "intro",
     introType: "scenario",
     eyebrow: "Шаг 1 · Интуиция",
+    topic: "present_continuous",
+    skill: "grammar",
     title: "Что происходит прямо сейчас?",
     lead: "Какая фраза точнее описывает этот момент?",
     scenario:
@@ -202,6 +211,8 @@ export const PRESENT_CONTINUOUS_COURSE: readonly CourseStep[] = [
   {
     kind: "theory",
     eyebrow: "Шаг 2 · Смысл",
+    topic: "present_continuous",
+    skill: "grammar",
     title: "Когда нужен Present Continuous",
     paragraphs: [
       "Present Continuous описывает действие, которое происходит прямо сейчас, в момент речи. Это может быть процесс в эту секунду или временная ситуация текущего периода.",
@@ -227,6 +238,8 @@ export const PRESENT_CONTINUOUS_COURSE: readonly CourseStep[] = [
   {
     kind: "spot",
     eyebrow: "Шаг 4 · Найди ошибку",
+    topic: "present_continuous",
+    skill: "grammar",
     title: "Что здесь не так?",
     instruction:
       "Нажми на слово, в котором спряталась грамматическая ошибка. Подсказка: проверь форму глагола to be.",
@@ -262,6 +275,8 @@ export const PRESENT_CONTINUOUS_COURSE: readonly CourseStep[] = [
   {
     kind: "matching",
     eyebrow: "Шаг 6 · Сопоставление",
+    topic: "present_continuous",
+    skill: "grammar",
     title: "Подбери правильную форму",
     instruction:
       "Нажми на предложение слева, затем на подходящую форму справа. У тебя получится три пары.",
@@ -277,6 +292,8 @@ export const PRESENT_CONTINUOUS_COURSE: readonly CourseStep[] = [
   {
     kind: "word-order",
     eyebrow: "Шаг 7 · Сборка предложения",
+    topic: "present_continuous",
+    skill: "grammar",
     title: "Собери предложение",
     russian: "Она читает книгу прямо сейчас.",
     words: ["She", "is", "reading", "a", "book."],
@@ -286,6 +303,8 @@ export const PRESENT_CONTINUOUS_COURSE: readonly CourseStep[] = [
   {
     kind: "word-order",
     eyebrow: "Шаг 8 · Сборка вопроса",
+    topic: "present_continuous",
+    skill: "grammar",
     title: "Собери вопрос",
     russian: "Почему ты сегодня работаешь дома?",
     words: ["Why", "are", "you", "working", "from", "home", "today?"],
@@ -295,6 +314,8 @@ export const PRESENT_CONTINUOUS_COURSE: readonly CourseStep[] = [
   {
     kind: "rules",
     eyebrow: "Шаг 9 · Детали",
+    topic: "present_continuous",
+    skill: "grammar",
     title: "Три правила окончания -ing",
     intro:
       "Перед тем как добавить -ing, проверь написание глагола. Большинство форм собираются по трём простым правилам.",
@@ -343,6 +364,8 @@ export const PRESENT_CONTINUOUS_COURSE: readonly CourseStep[] = [
   {
     kind: "test",
     eyebrow: "Шаг 12 · Финальный тест",
+    topic: "present_continuous",
+    skill: "grammar",
     title: "Проверь себя",
     questionIndices: [3, 4, 5, 6, 7],
   },

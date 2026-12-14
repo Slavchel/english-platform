@@ -254,6 +254,7 @@ async function LessonContent({ params, searchParams }: LessonPageProps) {
           title={lesson.title}
           level={lesson.level}
           topic={lesson.topic}
+          lessonId={lesson.id}
           category={lesson.category}
           content={lesson.content}
           introText={lesson.introText}

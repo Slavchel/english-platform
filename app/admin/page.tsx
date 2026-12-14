@@ -52,6 +52,12 @@ async function AdminContent() {
           внутри есть кнопка «Пройти интерактив».
         </p>
 
+        <div className="admin-tutor-entry">
+          <Link href="/tutor" className="button button--primary">
+            Чат с репетитором
+          </Link>
+        </div>
+
         <form action={runAdminTest}>
           <button type="submit" className="button button--primary">
             Пройти тест автоматически

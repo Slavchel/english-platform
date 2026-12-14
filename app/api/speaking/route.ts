@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { generateAI, hasConfiguredAiProvider } from "@/lib/ai";
+import { recordLearningEvent } from "@/lib/learning/recordEvent";
 import { isCefrLevel } from "@/lib/cefr/levels";
 import { prisma } from "@/lib/prisma";
 import type { CefrTestAnalysis } from "@/lib/cefr/test-analysis";
@@ -835,6 +836,26 @@ async function evaluateSpeaking(
       evaluation,
       truncationNotice(completion.content, completion.finishReason),
     );
+
+    try {
+      const scores = Object.values(evaluation.scores);
+      const average =
+        scores.reduce((sum, score) => sum + score, 0) / Math.max(1, scores.length);
+      await recordLearningEvent({
+        userId: user.id,
+        source: "speaking",
+        topic: "speaking",
+        skill: "speaking",
+        isCorrect: average >= 60,
+        userAnswer: JSON.stringify({
+          summary: evaluation.summary,
+          scores: evaluation.scores,
+          mistakes: evaluation.mistakes.length,
+        }),
+      });
+    } catch (recordError) {
+      console.error("[learning] Failed to record speaking event", recordError);
+    }
 
     return Response.json({ evaluation });
   } catch (error) {

@@ -21,6 +21,9 @@ model User {
   sessions    Session[]
   lessonProgress LessonProgress[]
   progress       UserProgress[]
+  learningEvents LearningEvent[]
+  topicMastery   TopicMastery[]
+  tutorSessions  TutorSession[]
   subscriptionTier      String    @default("FREE")
   speakingDialogsUsed   Int       @default(0)
   aiAnalysesUsed        Int       @default(0)
@@ -324,4 +327,60 @@ model Question {
   createdAt     DateTime @default(now())
 
   @@index([lessonId, order])
+}
+
+model LearningEvent {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source     String
+  topic      String   @default("general")
+  skill      String   @default("general")
+  isCorrect  Boolean
+  userAnswer String?
+  lessonId   String?
+  stepIndex  Int?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, topic, skill])
+  @@index([userId, isCorrect, createdAt])
+}
+
+model TopicMastery {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic     String   @default("general")
+  skill     String   @default("general")
+  correct   Int      @default(0)
+  total     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, topic, skill])
+  @@index([userId])
+}
+
+model TutorSession {
+  id           String         @id @default(cuid())
+  userId       String
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status       String         @default("active")
+  analysisDone Boolean        @default(false)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  messages     TutorMessage[]
+
+  @@index([userId, createdAt])
+}
+
+model TutorMessage {
+  id        String       @id @default(cuid())
+  sessionId String
+  session   TutorSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role      String
+  content   String
+  createdAt DateTime     @default(now())
+
+  @@index([sessionId, createdAt])
 }

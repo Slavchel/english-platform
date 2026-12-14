@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { auth } from "@/auth";
 import { isCefrLevel } from "@/lib/cefr/levels";
+import { recordLearningEvent } from "@/lib/learning/recordEvent";
 import { prisma } from "@/lib/prisma";
 
 interface MistakeInput {
@@ -204,6 +205,21 @@ export async function saveTestResult(
       },
       select: { id: true },
     });
+
+    try {
+      for (const answer of input.answers) {
+        await recordLearningEvent({
+          userId: user.id,
+          source: "cefr_test",
+          topic: answer.topic,
+          skill: answer.skill,
+          isCorrect: answer.correct,
+          userAnswer: answer.selectedAnswer,
+        });
+      }
+    } catch (error) {
+      console.error("[learning] Failed to record CEFR answers", error);
+    }
 
     revalidatePath("/account");
     return { id: result.id };
