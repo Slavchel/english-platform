@@ -25,6 +25,7 @@ const MAX_USER_MESSAGE_LENGTH = 1200;
 function isProfileEmpty(profile: LearnerProfile): boolean {
   return (
     !profile.cefrLevel &&
+    !profile.cefrTest &&
     profile.weakTopics.length === 0 &&
     profile.recentErrors.length === 0
   );

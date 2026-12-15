@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import TutorMessageContent from "./TutorMessageContent";
+
 interface Message {
   id: string;
   role: string;
@@ -167,7 +169,13 @@ export default function TutorChat() {
             <span className="speaking-author">
               {message.role === "assistant" ? "Эмма" : "Вы"}
             </span>
-            <p className="speaking-bubble">{message.content}</p>
+            {message.role === "assistant" ? (
+              <div className="speaking-bubble speaking-bubble--markdown">
+                <TutorMessageContent content={message.content} />
+              </div>
+            ) : (
+              <p className="speaking-bubble">{message.content}</p>
+            )}
           </div>
         ))}
         {sending ? (

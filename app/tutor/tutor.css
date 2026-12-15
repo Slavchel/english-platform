@@ -44,6 +44,103 @@ body .tutor-page .speaking-chat .speaking-message--user .speaking-bubble {
   line-height: 1.55;
 }
 
+.speaking-bubble--markdown {
+  white-space: normal;
+}
+
+.tutor-md {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.tutor-md > :first-child {
+  margin-top: 0;
+}
+
+.tutor-md > :last-child {
+  margin-bottom: 0;
+}
+
+.tutor-md__p {
+  margin: 0 0 0.55em;
+  white-space: pre-wrap;
+}
+
+.tutor-md__heading {
+  margin: 0.25em 0 0.35em;
+  color: inherit;
+  font-size: 0.98em;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.tutor-md__subheading {
+  margin: 0.2em 0 0.3em;
+  color: inherit;
+  font-size: 0.94em;
+  font-weight: 650;
+}
+
+.tutor-md__strong {
+  color: inherit;
+  font-weight: 650;
+}
+
+.tutor-md__em {
+  font-style: italic;
+}
+
+.tutor-md__list {
+  margin: 0.25em 0 0.55em;
+  padding-left: 1.25em;
+  list-style: disc;
+}
+
+.tutor-md__list--ordered {
+  list-style: decimal;
+}
+
+.tutor-md__item {
+  white-space: pre-wrap;
+}
+
+.tutor-md__quote {
+  margin: 0.35em 0 0.55em;
+  padding-left: 0.75em;
+  border-left: 2px solid rgba(194, 166, 109, 0.45);
+  color: inherit;
+}
+
+.tutor-md__code {
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.tutor-md__pre {
+  margin: 0.35em 0 0.55em;
+  overflow-x: auto;
+  padding: 0.65em;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.tutor-md__link {
+  color: #d8c18e;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tutor-md__hr {
+  margin: 0.6em 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
 .tutor-page .speaking-author {
   font-size: 0.48rem;
 }

@@ -23,8 +23,31 @@ export interface ProfileError {
   createdAt: string;
 }
 
+export interface CefrTestMistake {
+  topic: string;
+  skill: string;
+  question: string;
+  selectedAnswer: string;
+  correctAnswer: string;
+  explanation: string | null;
+  createdAt: string;
+}
+
+export interface CefrTestSummary {
+  level: string | null;
+  status: string;
+  score: number;
+  correct: number;
+  answered: number;
+  total: number;
+  completed: boolean;
+  createdAt: string;
+  mistakes: CefrTestMistake[];
+}
+
 export interface LearnerProfile {
   cefrLevel: string | null;
+  cefrTest: CefrTestSummary | null;
   weakTopics: WeakTopic[];
   recentErrors: ProfileError[];
 }
@@ -37,10 +60,31 @@ export async function buildLearnerProfile(
       where: {
         userId,
         completed: true,
-        level: { not: null },
       },
       orderBy: { createdAt: "desc" },
-      select: { level: true },
+      select: {
+        level: true,
+        status: true,
+        score: true,
+        correct: true,
+        answered: true,
+        total: true,
+        completed: true,
+        createdAt: true,
+        mistakes: {
+          orderBy: { createdAt: "desc" },
+          take: 10,
+          select: {
+            topic: true,
+            skill: true,
+            question: true,
+            selectedAnswer: true,
+            correctAnswer: true,
+            explanation: true,
+            createdAt: true,
+          },
+        },
+      },
     }),
     prisma.topicMastery.findMany({
       where: { userId, total: { gte: 3 } },
@@ -97,6 +141,22 @@ export async function buildLearnerProfile(
 
   return {
     cefrLevel: latestTest?.level ?? null,
+    cefrTest: latestTest
+      ? {
+          level: latestTest.level,
+          status: latestTest.status,
+          score: latestTest.score,
+          correct: latestTest.correct,
+          answered: latestTest.answered,
+          total: latestTest.total,
+          completed: latestTest.completed,
+          createdAt: latestTest.createdAt.toISOString(),
+          mistakes: latestTest.mistakes.map((mistake) => ({
+            ...mistake,
+            createdAt: mistake.createdAt.toISOString(),
+          })),
+        }
+      : null,
     weakTopics,
     recentErrors,
   };
